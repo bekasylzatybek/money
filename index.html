@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мои деньги">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>window.WEB = true;</script>
+<title>Мои деньги</title>
+<style>
+  :root { color-scheme: light; --bg: #F7F4F9; --card: #FFFFFF; --text: #2C2733; --muted: #665F6E; --line: #EAE4EF; --fill: #EEE9F4; --accent: #6E54B5; --on-accent: #FFFFFF; --picked: #D5C7F0; --good: #1F7A4D; --bad: #A8322D; --bad-bg: #FFE6E3; --toast: #2C2733; --toast-text: #FFFFFF; }
+  :root[data-theme="dark"] { color-scheme: dark; --bg: #17151B; --card: #242129; --text: #F0ECF4; --muted: #B6AFBF; --line: #38333F; --fill: #35303D; --accent: #BCA8EE; --on-accent: #241D36; --picked: #6A5A99; --good: #6FD3A0; --bad: #FF9C94; --bad-bg: #4A2A2A; --toast: #F0ECF4; --toast-text: #2C2733; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.35; background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%; }
+  main { max-width: 440px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px calc(160px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 28px; font-weight: 800; margin: 8px 0 14px; }
+  h2 { font-size: 18px; font-weight: 800; margin: 24px 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: var(--fill); border-radius: 14px; padding: 10px 16px; min-height: 44px; transition: transform .08s, opacity .15s; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .card { background: var(--card); border-radius: 24px; padding: 16px 18px; margin-bottom: 12px; }
+  .total { font-size: 40px; font-weight: 800; letter-spacing: -.5px; text-align: center; }
+  #earned { text-align: center; margin-bottom: 8px; }
+  .months { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .months button { padding: 4px 14px; min-height: 36px; }
+  .months button:disabled { opacity: .3; }
+  #compare, #daily { margin-bottom: 10px; }
+  #compare:empty { display: none; }
+  .chart { display: flex; align-items: center; gap: 16px; }
+  #donut { flex: none; width: 92px; height: 92px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 57%, #000 58%); mask: radial-gradient(circle, transparent 57%, #000 58%); }
+  #legend { flex: 1; list-style: none; font-size: 14px; }
+  #legend li { display: flex; align-items: center; gap: 7px; min-height: 24px; cursor: pointer; }
+  #legend i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  #legend b { margin-left: auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .cat { display: flex; flex-direction: column; text-align: left; border-radius: 20px; padding: 12px; color: #2C2733; }
+  .cat:last-child { grid-column: 1 / -1; }
+  .head { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; line-height: 1.2; }
+  .head i { font-style: normal; font-size: 20px; }
+  .cat small { font-size: 12px; line-height: 1.3; color: #4F4857; margin: 4px 0 6px; flex: 1; }
+  .cat b { font-size: 18px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 60px; text-align: left; background: var(--card); border-radius: 16px; padding: 11px 16px; margin-bottom: 8px; }
+  .row small { display: block; color: var(--muted); font-size: 13px; white-space: pre-line; }
+  .row b { white-space: nowrap; }
+  .row.inner { margin-left: 18px; width: calc(100% - 18px); }
+  .plus b { color: var(--good); }
+  .wide { display: block; width: 100%; margin-bottom: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; min-height: 50px; }
+  .soft { background: var(--fill); color: var(--text); }
+  .link { background: none; color: var(--accent); font-size: 15px; font-weight: 700; padding: 4px 6px; }
+  .file { text-align: center; border-radius: 14px; padding: 14px; cursor: pointer; }
+  [hidden] { display: none !important; }
+  .op { margin-bottom: 4px; }
+  .banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bad-bg); color: var(--bad); border-radius: 16px; padding: 8px 8px 8px 14px; margin-bottom: 12px; font-size: 14px; }
+  .banner button { flex: none; }
+  #island { position: fixed; z-index: 6; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); min-height: 32px; padding: 5px 16px; border-radius: 999px; background: var(--toast); color: var(--toast-text); font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(20,16,28,.25); }
+  .skipped { border-top: 1px solid var(--line); padding: 10px 0; font-size: 14px; }
+
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: flex-start; background: var(--card); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { flex: 1; max-width: 110px; background: none; padding: 4px 2px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; }
+  nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav button[aria-current="page"] { color: var(--accent); font-weight: 800; }
+  /* Кнопка действия отдельно от панели: нижние вкладки нужны только для переходов. */
+  #add { position: fixed; z-index: 4; right: max(16px, calc(50% - 204px)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(40,25,80,.35); }
+  #add svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+  dialog { border: 0; border-radius: 28px; padding: 0 18px; width: calc(100% - 12px); max-width: 440px; margin: calc(8px + env(safe-area-inset-top)) auto auto; max-height: 88vh; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); }
+  dialog.sheet { width: 100%; margin: auto auto 0; border-radius: 28px 28px 0 0; }
+  dialog[open] { animation: rise .2s ease-out; }
+  @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  dialog::backdrop { background: rgba(20,16,28,.45); }
+  .top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--card); padding: 14px 0 10px; }
+  .top h3 { font-size: 20px; }
+  .top button { width: 44px; border-radius: 50%; padding: 0; }
+  input, select, textarea { font: inherit; color: inherit; width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 12px; min-height: 48px; margin-bottom: 10px; }
+  textarea { min-height: 190px; }
+  .big { font-size: 34px; font-weight: 800; text-align: center; }
+  label.muted { display: block; margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chips button { padding: 8px 14px; }
+  .chips button[aria-pressed="true"] { background: var(--picked); font-weight: 700; }
+  .actions { position: sticky; bottom: 0; display: flex; gap: 8px; background: var(--card); padding: 8px 0 calc(16px + env(safe-area-inset-bottom)); }
+  .actions button { flex: 1; min-height: 52px; }
+  .main { background: var(--accent); color: var(--on-accent); font-weight: 800; }
+  .del { background: var(--bad-bg); color: var(--bad); }
+  #msg { color: var(--bad); min-height: 20px; font-size: 14px; }
+  dialog .row { background: var(--bg); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  .tiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 82px; padding: 8px 4px; font-size: 13px; line-height: 1.2; font-weight: 700; }
+  .tiles button i { font-style: normal; font-size: 24px; }
+  .tiles .pastel { color: #2C2733; }
+
+  #toast { position: fixed; z-index: 5; left: 16px; right: 16px; bottom: calc(146px + env(safe-area-inset-bottom)); max-width: 408px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--toast); color: var(--toast-text); border-radius: 16px; padding: 6px 8px 6px 16px; min-height: 52px; animation: rise .2s ease-out; }
+  #toast button { background: none; color: inherit; font-weight: 800; text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+<button id="island" role="status" hidden></button>
+<div id="pending" class="banner" role="status" hidden></div>
+<div id="tab-home">
+  <section class="card">
+    <div class="months">
+      <button id="prev" aria-label="Прошлый месяц">‹</button>
+      <div class="muted" id="month"></div>
+      <button id="next" aria-label="Следующий месяц">›</button>
+    </div>
+    <div class="total" id="total">…</div>
+    <div class="muted" id="earned"></div>
+    <div class="muted" id="compare"></div>
+    <div class="muted" id="daily"></div>
+    <div class="chart">
+      <div id="donut" aria-hidden="true"></div>
+      <ul id="legend"></ul>
+    </div>
+  </section>
+  <div class="grid" id="cats"></div>
+  <button id="debt-card" class="row"></button>
+  <h2>Последние траты <button id="history-open" class="link">Все ›</button></h2>
+  <div id="list"></div>
+</div>
+<div id="tab-cat" hidden>
+  <button id="back" class="link">‹ Назад</button>
+  <h1 id="cat-title"></h1>
+  <div class="muted" id="cat-total" style="margin-bottom: 12px"></div>
+  <button id="cat-add" class="wide">+ Добавить трату</button>
+  <div id="cat-list"></div>
+</div>
+<div id="tab-debts" hidden>
+  <button id="debts-back" class="link">‹ Назад</button>
+  <h1>Мне должны</h1>
+  <button id="lend" class="wide">+ Дать в долг</button>
+  <div id="debts"></div>
+</div>
+<div id="tab-history" hidden>
+  <h1>История</h1>
+  <input id="search" type="search" placeholder="Поиск: магазин, имя, сумма, дата" aria-label="Поиск по операциям">
+  <div class="chips" id="kinds"></div>
+  <div id="history"></div>
+</div>
+<div id="tab-bank" hidden>
+  <h1>Банк</h1>
+  <section class="card">
+    <h2 style="margin-top: 0">Выписка</h2>
+    <div class="muted" style="margin-bottom: 10px">PDF из Kaspi или Halyk. Файл читается только на телефоне и никуда не отправляется.</div>
+    <label class="wide file">Загрузить PDF<input id="pdf" type="file" accept="application/pdf" hidden></label>
+  </section>
+  <section class="card">
+    <h2 style="margin-top: 0">Сверка остатка</h2>
+    <div class="muted" id="checked" style="margin-bottom: 10px"></div>
+    <button id="check" class="wide soft">Сверить остаток</button>
+  </section>
+</div>
+<div id="tab-settings" hidden>
+  <h1>Настройки</h1>
+  <h2>Категории</h2>
+  <div id="set-cats"></div>
+  <h2>Правила получателей</h2>
+  <div class="muted" style="margin-bottom: 8px">Как называть получателя и в какую категорию записывать.</div>
+  <div id="set-rules"></div>
+  <button id="rule-add" class="wide soft">+ Добавить правило</button>
+  <h2>Моё</h2>
+  <div id="set-other"></div>
+  <h2>Безопасность</h2>
+  <div id="set-safety"></div>
+</div>
+</main>
+<nav>
+  <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Главная</button>
+  <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>История</button>
+  <button data-tab="bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>Банк</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Настройки</button>
+</nav>
+<button id="add" aria-label="Добавить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"><form id="form" novalidate></form></dialog>
+
+<script>
+// Последняя кнопка растянута на всю ширину.
+var CATS = [
+  { name: 'Кафе и рестораны', icon: '☕', color: '#FFE1CF', dot: '#F7A978', hint: 'кофе, столовая, доставка', subs: ['кафе и кофе', 'рестораны', 'столовая', 'доставка'] },
+  { name: 'Супермаркеты', icon: '🛒', color: '#FBDCEB', dot: '#EE9FC4', hint: 'продукты, вода, для дома', subs: ['продукты', 'напитки и снеки', 'для дома'] },
+  { name: 'Развлечения', icon: '🎬', color: '#D9E8FB', dot: '#93BBEF', hint: 'кино, друзья, игры', subs: ['кино', 'встречи с друзьями', 'игры'] },
+  { name: 'Регулярное', icon: '🔁', color: '#D8F0E3', dot: '#8FD3AE', hint: 'связь, подписки, автобус, учёба', subs: ['связь', 'подписки', 'автобусная карта', 'учёба'] },
+  { name: 'Остальное', icon: '✨', color: '#FFF0BF', dot: '#F2D266', hint: 'одежда, уход, техника, подарки, семья', subs: ['одежда', 'косметика и уход', 'техника', 'подарки', 'траты на семью', 'непонятное'] }
+];
+// Разница при сверке остатка. Отдельной кнопки у неё нет.
+var UNKNOWN = { name: 'Не записано', dot: '#BDB6C4', subs: [] };
+var ALL = CATS.concat(UNKNOWN);
+var BANKS = ['Kaspi', 'Halyk'];
+var STIPEND = 0;
+var STIPEND_LABEL = '+ Стипендия ' + STIPEND.toLocaleString('ru-RU') + ' ₸';
+var rows = [];
+// web: страница на своём сайте, общается с таблицей по ссылке. demo: просмотр без Google.
+var web = !!window.WEB;
+var demo = !web && (typeof google === 'undefined' || !google.script);
+var $ = function (id) { return document.getElementById(id); };
+var money = function (n) { return Math.round(n).toLocaleString('ru-RU') + ' ₸'; };
+var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+var day = function () { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function store(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem(k);
+    localStorage.setItem(k, v);
+  } catch (e) { return null; }
+}
+
+var memoryKey = '';
+// Сюда сервер подставляет код из ссылки.
+var linkKey = '__KEY__';
+if (linkKey.charAt(0) === '_') linkKey = '';
+// fail: что делать при ошибке вместо обычного сообщения.
+function call(action, data, done, fail) {
+  if (demo) {
+    // Для проверки: window.demoOffline = true изображает отсутствие связи.
+    if (window.demoOffline) return fail ? fail(new Error('NetworkError')) : toast('Нет связи');
+    // Просмотр без Google: записи остаются только в этом браузере.
+    if (action === 'settings') {
+      if (data.json) store('demoSettings', data.json);
+      return done(store('demoSettings') || '{}');
+    }
+    var all = JSON.parse(store('demo') || '[]');
+    if (action !== 'batch') return done(all);
+    all = applyOps(all, data.ops);
+    store('demo', JSON.stringify(all));
+    return done({ rows: all });
+  }
+  // Сначала код, введённый или сменённый на этом телефоне, потом код из ссылки.
+  var keys = [memoryKey, store('key'), linkKey].filter(function (k, i, all) { return k && all.indexOf(k) === i; });
+  var denied = function (text) {
+    askKey(text);
+    if (fail) fail(new Error('неверный код'));
+  };
+  var server = web && store('server');
+  if (web && !server) { askServer(); if (fail) fail(new Error('нужен код: приложение не подключено')); return; }
+  if (!keys.length) return denied();
+  (function attempt(n) {
+    send(server, keys[n], action, data || {}, done, function (err) {
+      if (String(err.message).indexOf('неверный код') >= 0) return n + 1 < keys.length ? attempt(n + 1) : denied('Код не подошёл');
+      if (fail) return fail(err);
+      if ($('dlg').open && $('msg')) { setBusy(false); $('msg').textContent = 'Не сохранилось: ' + err.message; }
+      else toast('Нет связи');
+    });
+  })(0);
+}
+
+// Один запрос к таблице.
+function send(server, key, action, data, done, fail) {
+  if (!web) return google.script.run.withSuccessHandler(done).withFailureHandler(fail).api(key, action, data);
+  // Тело без своих заголовков: так браузер не делает предварительный запрос, который Apps Script не принимает.
+  fetch(server, { method: 'POST', body: JSON.stringify({ api: action, key: key, data: data }) })
+    .then(function (r) { return r.text(); })
+    .then(function (text) {
+      var out;
+      // Не JSON: в таблице старый Код.gs или доступ не «Все».
+      try { out = JSON.parse(text); } catch (e) { return fail(new Error('старый Код.gs')); }
+      if (out.ok) done(out.result); else fail(new Error(out.error));
+    }, function () { fail(new Error('NetworkError')); });
+}
+
+// Ссылка из таблицы вида https://script.google.com/macros/s/…/exec?k=КОД. Другие адреса не принимаются, чтобы код не ушёл чужим.
+function parseLink(link) {
+  var m = String(link).trim().match(/^(https:\/\/script\.google\.com\/(?:a\/[^\/]+\/)?macros\/s\/[\w-]+\/exec)(?:\?k=([A-Za-z0-9]+))?/);
+  return m && { server: m[1], key: m[2] || '' };
+}
+
+function askServer() {
+  var note = el('div', 'muted', 'Вставь свою ссылку приложения целиком, ту, что заканчивается на /exec?k=КОД.');
+  note.style.marginBottom = '10px';
+  open('Подключение', [note, input('link', 'https://script.google.com/…')], 'Подключить', function (v) {
+    var link = parseLink(v.link);
+    if (!link) return 'Нужна ссылка с script.google.com, которая заканчивается на /exec';
+    store('server', link.server);
+    if (link.key) { memoryKey = link.key; store('key', link.key); }
+    $('dlg').close();
+    problem = '';
+    load();
+  });
+}
+
+function askKey(error) {
+  open('Секретный код', [input('key', 'Код из Apps Script')], 'Войти', function (v) {
+    if (!v.key) return 'Введи код';
+    memoryKey = v.key.trim();
+    store('key', memoryKey);
+    $('dlg').close();
+    load();
+  });
+  if (error) $('msg').textContent = error;
+}
+
+function input(name, placeholder, value, type, cls) {
+  var i = el('input', cls);
+  i.name = name; i.placeholder = placeholder; i.value = value || '';
+  i.type = type || 'text';
+  i.setAttribute('aria-label', placeholder);
+  if (name === 'amount') i.inputMode = 'decimal';
+  return i;
+}
+
+var busy = false;
+// Метка открытого окна: повторная отправка после сбоя связи не создаёт вторую запись.
+var formId = '';
+var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+var clock = function () { return new Date().toTimeString().slice(0, 5); };
+function open(title, fields, okText, onOk, onDelete) {
+  formId = uid();
+  var f = $('form');
+  busy = false;
+  f.textContent = '';
+  $('dlg').className = '';
+  var top = el('div', 'top');
+  top.appendChild(el('h3', '', title));
+  var x = el('button', '', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Закрыть');
+  x.onclick = function () { $('dlg').close(); };
+  top.appendChild(x);
+  f.appendChild(top);
+  fields.forEach(function (x) { f.appendChild(x); });
+  var msg = el('div'); msg.id = 'msg'; msg.setAttribute('aria-live', 'polite');
+  f.appendChild(msg);
+  if (okText) {
+    var bar = el('div', 'actions');
+    if (onDelete) {
+      var del = el('button', 'del', 'Удалить'); del.type = 'button';
+      del.onclick = function () {
+        if (busy) return;
+        if (del.dataset.sure) return onDelete();
+        del.dataset.sure = 1; del.textContent = 'Точно удалить?';
+      };
+      bar.appendChild(del);
+    }
+    bar.appendChild(el('button', 'main', okText));
+    f.appendChild(bar);
+  }
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    if (busy || !onOk) return;
+    var values = {};
+    Array.prototype.forEach.call(f.elements, function (x) { if (x.name) values[x.name] = x.value.trim(); });
+    var error = onOk(values);
+    if (error) $('msg').textContent = error;
+  };
+  if (!$('dlg').open) $('dlg').showModal();
+  $('dlg').scrollTop = 0;
+}
+
+// Пока запись идёт, главная кнопка показывает это и не нажимается.
+function setBusy(on) {
+  busy = on;
+  var main = document.querySelector('#form .main');
+  if (!main) return;
+  if (on && !main.disabled) { main.dataset.label = main.textContent; main.textContent = 'Сохраняю…'; }
+  if (!on && main.disabled) main.textContent = main.dataset.label;
+  main.disabled = on;
+}
+
+var toastTimer;
+function toast(text, undo) {
+  var box = $('toast');
+  clearTimeout(toastTimer);
+  box.textContent = '';
+  box.appendChild(el('span', '', text));
+  if (undo) {
+    var b = el('button', '', 'Отменить'); b.type = 'button';
+    b.onclick = function () { box.hidden = true; undo(); };
+    box.appendChild(b);
+  }
+  box.hidden = false;
+  toastTimer = setTimeout(function () { box.hidden = true; }, undo ? 7000 : 3000);
+}
+
+// ---------- Отмена последнего действия ----------
+var FIELDS = ['date', 'amount', 'category', 'sub', 'note', 'person', 'ref', 'comment'];
+// Записи так, как они лежат в таблице, без названий из правил.
+function snapshot(list) {
+  return list.map(function (r) {
+    var o = { id: r.id, type: r.type, source: r.source };
+    FIELDS.forEach(function (k) { o[k] = r[k] === undefined || r[k] === null ? '' : r[k]; });
+    if (r.raw !== undefined) o.note = r.raw;
+    if (r.rawCategory !== undefined) o.category = r.rawCategory;
+    return o;
+  });
+}
+// Операции, которые возвращают записи из состояния after в состояние before.
+function inverse(before, after) {
+  var index = function (list) { var map = {}; list.forEach(function (r) { map[r.id] = r; }); return map; };
+  var was = index(before), now = index(after);
+  var ops = after.filter(function (r) { return !was[r.id]; }).map(removeOp);
+  before.forEach(function (r, n) {
+    if (!now[r.id]) return ops.push(addOp(Object.assign({ at: n }, r)));
+    var changed = {};
+    FIELDS.forEach(function (k) { if (String(r[k]) !== String(now[r.id][k])) changed[k] = r[k]; });
+    if (Object.keys(changed).length) ops.push(updateOp(Object.assign({ id: r.id }, changed)));
+  });
+  return ops;
+}
+
+var addOp = function (d) { return { op: 'add', data: d }; };
+var updateOp = function (d) { return { op: 'update', data: d }; };
+var removeOp = function (r) { return { op: 'remove', data: { id: r.id } }; };
+// ---------- Мгновенное открытие и очередь отправки ----------
+// base: последние записи из таблицы, они же хранятся на телефоне. outbox: ещё не отправленные действия.
+var readStored = function (name) { try { return JSON.parse(store(name) || 'null'); } catch (e) { return null; } };
+var base = readStored('cache');
+var outbox = readStored('outbox') || [];
+var sending = 0, version = 0, problem = '', updating = false;
+// Нашлись ли при запуске данные прошлого раза: видно в настройках.
+var remembered = !!base;
+var copy = function (x) { return JSON.parse(JSON.stringify(x)); };
+var keepBase = function (all) { base = all; store('cache', JSON.stringify(all)); };
+var keepOutbox = function () { store('outbox', JSON.stringify(outbox)); };
+
+// То же, что сервер делает с таблицей.
+function applyOps(list, ops) {
+  ops.forEach(function (o) {
+    var d = copy(o.data);
+    var at = list.map(function (r) { return r.id; }).indexOf(d.id);
+    var place = d.at; delete d.at;
+    if (o.op === 'add') {
+      var row = Object.assign({ date: '', type: 'expense', category: '', sub: '', note: '', person: '', due: '', ref: '', source: '', comment: '' }, d);
+      if (!row.date) row.date = day() + ' ' + clock();
+      // at: вернуть отменённое удаление на прежнее место.
+      if (at >= 0) list[at] = row; else if (place !== undefined) list.splice(place, 0, row); else list.push(row);
+    }
+    if (o.op === 'update' && at >= 0) Object.assign(list[at], d);
+    if (o.op === 'remove') list = list.filter(function (r) { return r.id !== d.id && r.ref !== d.id; });
+  });
+  return list;
+}
+
+// На экране: записи из таблицы плюс всё, что ждёт отправки.
+function render() {
+  show(applyOps(copy(base || []), [].concat.apply([], outbox)));
+}
+
+function status() {
+  var box = $('pending'), n = outbox.length, wait = n ? ' Ждут отправки: ' + n + '.' : '';
+  var offline = problem === 'net' || navigator.onLine === false;
+  var island = $('island');
+  island.hidden = !(offline || updating);
+  island.textContent = offline ? 'Офлайн' + (n ? ' · ждут отправки: ' + n + ', не закрывай' : '') : 'Обновляю…';
+  var text = problem === 'old' ? 'Замени в Apps Script файл Код.gs и разверни новую версию.' + wait
+    : problem === 'key' ? 'Нужен секретный код.' + wait
+    : '';
+  box.textContent = '';
+  box.hidden = !text;
+  if (!text) return;
+  box.appendChild(el('span', '', text));
+  var again = el('button', '', 'Повторить'); again.type = 'button';
+  again.onclick = function () { sending = 0; load(); };
+  box.appendChild(again);
+}
+
+// Отправляет очередь по одному действию. Повторная отправка безопасна: id записей не меняются.
+function flush() {
+  if (!outbox.length || (sending && Date.now() - sending < 45000)) return;
+  var mine = sending = Date.now();
+  call('batch', { ops: outbox[0] }, function (result) {
+    if (sending !== mine) return;
+    sending = 0;
+    // Старый Код.gs ничего не записывает: действие остаётся в очереди.
+    if (!result || !result.rows) { problem = 'old'; return status(); }
+    problem = '';
+    version++;
+    outbox.shift(); keepOutbox();
+    keepBase(result.rows);
+    render(); status(); flush();
+  }, function (err) {
+    if (sending !== mine) return;
+    sending = 0;
+    var message = String(err.message);
+    // Такую ошибку повтор не исправит: действие убирается, чтобы не держать остальные.
+    if (/запись не найдена|не распознана сумма/.test(message)) {
+      outbox.shift(); keepOutbox();
+      toast('Не записано: ' + message);
+      render(); return flush();
+    }
+    problem = kind(err);
+    status();
+  });
+}
+
+function kind(err) {
+  var m = String(err.message);
+  return /неверный код|нужен код/.test(m) ? 'key' : /старый Код/.test(m) ? 'old' : 'net';
+}
+
+// Берёт свежие записи из таблицы.
+function refresh() {
+  if (outbox.length) { updating = false; status(); return flush(); }
+  var asked = version;
+  call('list', {}, function (all) {
+    updating = false; status();
+    // Пока ждали ответ, что-то записали: этот список уже устарел.
+    if (asked !== version || outbox.length) return;
+    problem = '';
+    keepBase(all);
+    render(); status();
+  }, function (err) {
+    updating = false;
+    problem = kind(err);
+    status();
+  });
+}
+
+// Действие сразу видно на экране и сохраняется на телефоне, в таблицу уходит следом.
+function enqueue(ops) {
+  ops.forEach(function (o, n) {
+    if (o.op !== 'add') return;
+    if (!o.data.id) o.data.id = formId + '-' + n;
+    // Без связи запись уйдёт позже, поэтому время ставится сейчас.
+    if (!o.data.date) o.data.date = day() + ' ' + clock();
+  });
+  outbox.push(copy(ops)); keepOutbox();
+  render();
+}
+function save(ops) {
+  var before = snapshot(rows);
+  var word = ops.every(function (o) { return o.op === 'remove'; }) ? 'Удалено' : ops.every(function (o) { return o.op === 'add'; }) ? 'Записано' : 'Сохранено';
+  enqueue(ops);
+  $('dlg').close();
+  var back = inverse(before, snapshot(rows));
+  toast(word, back.length && function () { enqueue(back); toast('Отменено'); flush(); });
+  flush();
+}
+var num = function (s) { return Number(String(s).replace(/\s/g, '').replace(',', '.')); };
+
+// Имена и суммы приходят из настроек, в коде их нет.
+var FRIENDS = [];
+
+// Деление на общак: люди, исключения и таблица «кто сколько должен» до сохранения.
+function splitBox(getTotal) {
+  var box = el('div'), picked = {}, edited = {}, items = [];
+  var count = el('select'); count.setAttribute('aria-label', 'На сколько людей делим');
+  var none = el('option', '', 'На сколько людей делим (вместе с тобой)'); none.value = '1'; count.appendChild(none);
+  for (var n = 2; n <= 10; n++) { var o = el('option', '', 'на ' + n); o.value = n; count.appendChild(o); }
+  var chips = el('div', 'chips');
+  var other = el('input'); other.placeholder = 'Другие имена через запятую';
+  other.setAttribute('aria-label', other.placeholder);
+  var list = el('div');
+  var add = el('button', '', '+ Исключение'); add.type = 'button'; add.style.marginBottom = '10px';
+  var table = el('div'); table.style.marginBottom = '10px';
+
+  function names() {
+    var all = FRIENDS.filter(function (f) { return picked[f]; })
+      .concat(other.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean));
+    return all.filter(function (x, i) { return x !== 'Я' && all.indexOf(x) === i; });
+  }
+
+  function chip(label, on, click) {
+    var b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(!!on));
+    b.onclick = click;
+    return b;
+  }
+
+  // null: не делим; строка: ошибка; иначе своя часть и долги остальных.
+  function calc(total) {
+    var who = names();
+    var people = Math.max(Number(count.value), who.length + 1);
+    if (people < 2 && !items.length) return null;
+    if (!(total > 0)) return 'Введи сумму покупки';
+    var debts, i;
+    if (items.length) {
+      if (!who.length || people > who.length + 1) return 'Для исключений отметь всех по именам';
+      var everyone = ['Я'].concat(who), share = {}, rest = total;
+      everyone.forEach(function (p) { share[p] = 0; });
+      for (i = 0; i < items.length; i++) {
+        var price = num(items[i].price.value);
+        if (!(price > 0)) return 'Введи цену в исключении';
+        var payers = everyone.filter(function (p) { return items[i].pay[p]; });
+        if (!payers.length) return 'Отметь в исключении, кто платит';
+        rest -= price;
+        payers.forEach(function (p) { share[p] += price / payers.length; });
+      }
+      if (rest < 0) return 'Исключения дороже всей покупки';
+      everyone.forEach(function (p) { share[p] += rest / everyone.length; });
+      debts = who.map(function (p) { return { person: p, amount: Math.floor(share[p] + 1e-6) }; });
+    } else {
+      var others = people - 1, left = total - Math.round(total / people), each = Math.floor(left / others);
+      debts = who.map(function (p) { return { person: p, amount: each }; });
+      var tail = left - each * who.length;
+      if (others > who.length) debts.push({ person: 'Общак', amount: tail });
+      else debts[debts.length - 1].amount += tail;
+    }
+    for (i = 0; i < debts.length; i++) {
+      var value = edited[debts[i].person];
+      if (value !== undefined) debts[i].amount = num(value);
+      if (!(debts[i].amount >= 0)) return 'Проверь сумму: ' + debts[i].person;
+    }
+    var my = Math.round((total - debts.reduce(function (s, d) { return s + d.amount; }, 0)) * 100) / 100;
+    if (!(my > 0)) return 'Твоя часть должна быть больше нуля';
+    return { mine: my, debts: debts.filter(function (d) { return d.amount > 0; }), all: debts };
+  }
+
+  var mineCell, errorLine;
+  // Обновляет только свою сумму, чтобы не сбивать ввод в таблице.
+  function refreshMine() {
+    var r = calc(getTotal());
+    errorLine.textContent = typeof r === 'string' ? r : '';
+    mineCell.textContent = r && typeof r !== 'string' ? money(r.mine) : '—';
+  }
+
+  function drawTable() {
+    table.textContent = '';
+    var r = calc(getTotal());
+    if (!r) return;
+    if (typeof r === 'string') return table.appendChild(el('div', 'muted', r));
+    var line = function (name, cell) {
+      var row = el('div', 'row'); row.style.alignItems = 'center';
+      row.appendChild(el('span', '', name)); row.appendChild(cell);
+      table.appendChild(row);
+    };
+    table.appendChild(el('div', 'muted', 'Кто сколько платит (суммы друзей можно поправить)'));
+    mineCell = el('b', '', money(r.mine));
+    line('Я', mineCell);
+    r.all.forEach(function (d) {
+      var i = el('input'); i.value = d.amount; i.inputMode = 'decimal';
+      i.style.width = '120px'; i.style.margin = '0';
+      i.setAttribute('aria-label', 'Сумма: ' + d.person);
+      i.oninput = function (e) { e.stopPropagation(); edited[d.person] = i.value; refreshMine(); };
+      line(d.person, i);
+    });
+    errorLine = el('div', 'muted');
+    table.appendChild(errorLine);
+  }
+
+  function drawItems() {
+    list.textContent = '';
+    items.forEach(function (item, index) {
+      var block = el('div'); block.style.cssText = 'border-top: 2px solid #C9B8E8; padding-top: 12px; margin-top: 4px';
+      var title = el('div', '', 'Исключение ' + (index + 1)); title.style.cssText = 'font-weight: 800; margin-bottom: 8px';
+      block.appendChild(title);
+      block.appendChild(item.price);
+      var row = el('div', 'chips');
+      var label = el('div', 'muted', 'Кто платит:'); label.style.width = '100%';
+      row.appendChild(label);
+      ['Я'].concat(names()).forEach(function (p) {
+        row.appendChild(chip(p, item.pay[p], function () { item.pay[p] = !item.pay[p]; redraw(); }));
+      });
+      block.appendChild(row);
+      var remove = el('button', 'del', '✕ Удалить это исключение'); remove.type = 'button'; remove.style.marginBottom = '12px';
+      remove.onclick = function () { items.splice(index, 1); redraw(); };
+      block.appendChild(remove);
+      list.appendChild(block);
+    });
+  }
+
+  // Изменились люди или исключения: ручные правки сбрасываются.
+  function redraw() { edited = {}; drawItems(); drawTable(); }
+
+  FRIENDS.forEach(function (f) {
+    var b = chip(f, false, function () { picked[f] = !picked[f]; b.setAttribute('aria-pressed', String(picked[f])); redraw(); });
+    chips.appendChild(b);
+  });
+  count.onchange = redraw;
+  other.oninput = redraw;
+  add.onclick = function () {
+    var price = el('input'); price.inputMode = 'decimal';
+    price.placeholder = 'Цена продукта, ₸ (например, хлеб)';
+    price.setAttribute('aria-label', price.placeholder);
+    price.oninput = function () { edited = {}; drawTable(); };
+    items.push({ price: price, pay: {} });
+    redraw();
+  };
+  [count, chips, other, list, add, table].forEach(function (x) { box.appendChild(x); });
+  box.read = calc;
+  box.refresh = drawTable;
+  // Заранее отмечает тех, на кого уже разделено. people: вместе с тобой.
+  box.preset = function (who, people) {
+    picked = {};
+    who.forEach(function (p) { if (FRIENDS.indexOf(p) >= 0) picked[p] = true; });
+    Array.prototype.forEach.call(chips.children, function (b) { b.setAttribute('aria-pressed', String(!!picked[b.textContent])); });
+    other.value = who.filter(function (p) { return FRIENDS.indexOf(p) < 0; }).join(', ');
+    count.value = people > 1 && people <= 10 ? String(people) : '1';
+    redraw();
+  };
+  return box;
+}
+
+// Разделённая трата помнит всю сумму и метку, по которой находятся её долги: "full:3060:метка".
+function fullOf(r) { var ref = String(r.ref); return ref.indexOf('full:') === 0 ? parseFloat(ref.slice(5)) : 0; }
+function groupOf(r) { return String(r.ref).split(':')[2] || r.id; }
+var newGroup = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+
+var isBank = function (r) { return String(r.source).indexOf('bank') === 0; };
+// Записи, сделанные командой iPhone.
+var isAuto = function (r) { return !/^(app|bank|check)/.test(String(r.source)); };
+var round = function (n) { return Math.round(n * 100) / 100; };
+var byId = function (id) { return rows.filter(function (r) { return r.id === id; })[0]; };
+var paidOn = function (d) { return sum(rows.filter(function (r) { return r.type === 'repay' && r.ref === d.id; })); };
+
+// Долги одной разделённой покупки. Старые долги без привязки берутся, только если в тот день был один общак.
+function linkedDebts(row) {
+  var group = groupOf(row), date = row.date.slice(0, 10);
+  var linked = rows.filter(function (r) { return r.type === 'debt' && (r.ref === 'split:' + group || r.ref === 'split:' + row.id); });
+  if (linked.length) return linked;
+  var sameDay = rows.filter(function (r) { return r.type === 'expense' && fullOf(r) && r.date.slice(0, 10) === date; });
+  if (sameDay.length !== 1) return [];
+  return rows.filter(function (r) { return r.type === 'debt' && r.ref === 'split' && r.date.slice(0, 10) === date; });
+}
+
+function dateField(row) {
+  var label = el('label', 'muted', 'Дата');
+  var i = input('date', 'Дата', row ? row.date.slice(0, 10) : day(), 'date');
+  i.max = day();
+  label.appendChild(i);
+  return label;
+}
+var badDate = function (v) { return !/^\d{4}-\d\d-\d\d$/.test(v) || v > day(); };
+// Без изменений: undefined. Другой день пишется без времени.
+function pickDate(value, row) {
+  if (row && value === row.date.slice(0, 10)) return undefined;
+  if (value === day()) return row ? value + ' ' + clock() : undefined;
+  return value + ' 00:00';
+}
+
+function resplit(row) {
+  var full = fullOf(row), group = groupOf(row), date = row.date.slice(0, 10);
+  var linked = rows.filter(function (r) { return r.type === 'debt' && (r.ref === 'split:' + group || r.ref === 'split:' + row.id); });
+  // Старые долги не привязаны к покупке: их отмечают вручную среди долгов за тот же день.
+  var loose = rows.filter(function (r) { return r.type === 'debt' && r.ref === 'split' && r.date.slice(0, 10) === date; });
+  var candidates = linked.concat(loose), marked = {};
+  linkedDebts(row).forEach(function (d) { marked[d.id] = true; });
+
+  var chosen = function () { return candidates.filter(function (d) { return marked[d.id]; }); };
+  var seen = null;
+  var totalInput = input('full', 'Вся покупка, ₸', full, 'text', 'big');
+  totalInput.inputMode = 'decimal';
+  var box = splitBox(function () { return num(totalInput.value); });
+  totalInput.addEventListener('input', function () { seen = null; box.refresh(); });
+  function preset() {
+    var who = chosen().map(function (d) { return d.person; });
+    var named = who.filter(function (p) { return p !== 'Общак'; });
+    // Число людей задаётся, только если есть безымянная доля: иначе оно считается по отмеченным именам.
+    box.preset(named, named.length < who.length ? who.length + 1 : 0);
+  }
+
+  var marks = el('div', 'chips');
+  candidates.forEach(function (d) {
+    var b = el('button', '', d.person + ' ' + money(d.amount)); b.type = 'button';
+    b.setAttribute('aria-pressed', String(!!marked[d.id]));
+    b.onclick = function () {
+      marked[d.id] = !marked[d.id];
+      b.setAttribute('aria-pressed', String(!!marked[d.id]));
+      seen = null;
+      preset();
+    };
+    marks.appendChild(b);
+  });
+
+  var head = el('div', 'muted', 'Вся покупка (можно поправить). Твоя часть сейчас ' + money(row.amount) + '.');
+  head.style.marginBottom = '10px';
+  var fields = [head, totalInput];
+  if (candidates.length) {
+    var ask = el('div', 'muted', 'Отметь долги только от этой покупки:'); ask.style.marginBottom = '8px';
+    fields.push(ask, marks);
+  }
+  var now = el('div', 'muted', 'На кого разделить теперь (исключения, если были, добавь заново):'); now.style.marginBottom = '8px';
+  fields.push(now, box);
+
+  open('Пересчитать общак', fields, 'Пересчитать', function () {
+    var total = num(totalInput.value);
+    if (!(total > 0)) return 'Введи сумму покупки';
+    var split = box.read(total);
+    if (typeof split === 'string') return split;
+    if (!split) return 'Отметь, на кого делить';
+
+    var key = function (p) { return String(p).trim().toLowerCase(); };
+    var old = {}, ops = [], adds = [], changes = [];
+    var list = chosen();
+    for (var i = 0; i < list.length; i++) {
+      if (old[key(list[i].person)]) return 'Отмечено два долга: ' + list[i].person + '. Оставь долги только этой покупки';
+      old[key(list[i].person)] = list[i];
+    }
+    var next = {};
+    split.debts.forEach(function (d) { next[key(d.person)] = d; });
+    for (var k in old) {
+      var debt = old[k], amount = next[k] ? next[k].amount : 0, paid = paidOn(debt);
+      if (amount < paid) return debt.person + ' уже вернул ' + money(paid) + ': сделать долг меньше нельзя';
+      if (!amount) { ops.push(removeOp(debt)); changes.push(debt.person + ': убрать долг ' + money(debt.amount)); continue; }
+      if (amount !== Number(debt.amount)) changes.push(debt.person + ': ' + money(debt.amount) + ' → ' + money(amount));
+      ops.push(updateOp({ id: debt.id, amount: amount, ref: 'split:' + group }));
+    }
+    split.debts.forEach(function (d) {
+      if (old[key(d.person)]) return;
+      adds.push(addOp({ type: 'debt', amount: d.amount, person: d.person, date: row.date, ref: 'split:' + group, source: String(row.source).split(':')[0] }));
+      changes.push(d.person + ': новый долг ' + money(d.amount));
+    });
+    if (total !== full) changes.push('Вся покупка: ' + money(full) + ' → ' + money(total));
+    if (split.mine !== Number(row.amount)) changes.push('Моя часть: ' + money(row.amount) + ' → ' + money(split.mine));
+
+    // Первое нажатие показывает, что изменится, второе записывает.
+    var summary = changes.join('. ') || 'Суммы не меняются';
+    if (seen !== summary) { seen = summary; return summary + '. Нажми ещё раз.'; }
+
+    save([updateOp({ id: row.id, amount: split.mine, ref: 'full:' + total + ':' + group })].concat(ops, adds));
+  });
+  preset();
+}
+
+function expense(cat, row) {
+  var sub = row ? row.sub : '';
+  var chips = el('div', 'chips');
+  var select = el('select'); select.name = 'category'; select.setAttribute('aria-label', 'Категория');
+  ALL.forEach(function (c) { var o = el('option', '', c.name); o.value = c.name; select.appendChild(o); });
+  select.value = cat;
+  function drawChips() {
+    chips.textContent = '';
+    ALL.filter(function (c) { return c.name === select.value; })[0].subs.forEach(function (s) {
+      var b = el('button', '', s); b.type = 'button';
+      b.setAttribute('aria-pressed', s === sub);
+      b.onclick = function () { sub = s === sub ? '' : s; drawChips(); };
+      chips.appendChild(b);
+    });
+  }
+  select.onchange = function () { sub = ''; drawChips(); };
+  drawChips();
+  var full = row ? fullOf(row) : 0;
+  var amountInput = input('amount', full ? 'Моя часть, ₸' : 'Сумма, ₸', row && row.amount, 'text', 'big');
+  var share;
+  if (!full) {
+    var box = splitBox(function () { return num(amountInput.value); });
+    amountInput.addEventListener('input', function () { box.refresh(); });
+    box.hidden = true;
+    var fold = el('button', '', 'Разделить на общак ▾'); fold.type = 'button';
+    fold.style.cssText = 'display: block; margin-bottom: 10px';
+    fold.onclick = function () { box.hidden = !box.hidden; fold.textContent = 'Разделить на общак ' + (box.hidden ? '▾' : '▴'); };
+    share = el('div');
+    share.appendChild(fold);
+    share.appendChild(box);
+    share.read = function (total) { return box.hidden ? null : box.read(total); };
+  } else {
+    share = el('div');
+    var about = el('div', 'muted');
+    var tell = function () {
+      var mine = num(amountInput.value);
+      about.textContent = 'Это твоя часть. Вся покупка ' + money(mine > 0 ? full + mine - row.amount : full) + '. Если удалить трату, удалятся и долги по ней.';
+    };
+    amountInput.addEventListener('input', tell);
+    tell();
+    var again = el('button', '', 'Пересчитать общак'); again.type = 'button';
+    again.style.cssText = 'display: block; margin: 6px 0 10px';
+    again.onclick = function () { resplit(row); };
+    share.appendChild(about);
+    share.appendChild(again);
+  }
+  var original = el('div', 'muted', row && row.raw && row.raw !== row.note ? 'Сохранено в таблице: ' + row.raw : '');
+  original.hidden = !original.textContent;
+  original.style.marginBottom = '10px';
+  var seen = null;
+  open(row ? 'Изменить трату' : cat,
+    [amountInput, select, chips, share, dateField(row), input('note', 'Магазин или заметка (необязательно)', row && row.note), original,
+      input('comment', 'Что купил (комментарий)', row && row.comment)],
+    'Сохранить',
+    function (v) {
+      var amount = num(v.amount);
+      if (!(amount > 0)) return 'Введи сумму';
+      if (badDate(v.date)) return 'Проверь дату: будущие дни не подходят';
+      var date = pickDate(v.date, row);
+      var data = { amount: amount, category: v.category, sub: sub, comment: v.comment };
+      // Если название не трогали, в таблице остаётся прежнее имя получателя, а не название из правила.
+      if (!row || v.note !== (row.note || '').trim()) data.note = v.note;
+      if (date) data.date = date;
+      var split = full ? null : share.read(amount);
+      if (typeof split === 'string') return split;
+      if (!row) {
+        // Похожая трата в тот же день: возможно, её уже записал iPhone.
+        var twin = rows.filter(function (r) { return r.type === 'expense' && r.date.slice(0, 10) === v.date && Math.abs((fullOf(r) || r.amount) - amount) <= S.dup; })[0];
+        if (twin && seen !== amount + v.date) {
+          seen = amount + v.date;
+          return 'Похожая трата уже есть: ' + recorded(twin) + '. Если это другая, нажми ещё раз.';
+        }
+        data.type = 'expense'; data.source = 'app'; data.id = formId;
+      } else data.id = row.id;
+      var debts = [];
+      if (split) {
+        var group = row ? row.id : formId;
+        data.amount = split.mine;
+        data.ref = 'full:' + amount + ':' + group;
+        debts = split.debts.map(function (d) {
+          return addOp({ type: 'debt', amount: d.amount, person: d.person, date: date || (row && row.date), ref: 'split:' + group, source: row ? String(row.source).split(':')[0] : 'app' });
+        });
+      }
+      var moved = [];
+      if (full) {
+        if (amount !== Number(row.amount)) data.ref = 'full:' + round(full + amount - row.amount) + ':' + groupOf(row);
+        if (date) moved = linkedDebts(row).map(function (d) { return updateOp({ id: d.id, date: date }); });
+      }
+      save([row ? updateOp(data) : addOp(data)].concat(debts, moved));
+    },
+    row && function () {
+      var linked = full ? linkedDebts(row) : [];
+      var paid = linked.filter(function (d) { return paidOn(d) > 0; });
+      if (paid.length) return $('msg').textContent = paid.map(function (d) { return d.person + ' уже вернул ' + money(paidOn(d)); }).join(', ') + '. Сначала удали возврат в истории операций.';
+      save([removeOp(row)].concat(linked.map(removeOp)));
+    });
+}
+
+$('lend').onclick = lendDialog;
+function lendDialog() {
+  open('Дать в долг',
+    [input('person', 'Кому'), input('amount', 'Сумма, ₸', '', 'text', 'big'), input('comment', 'За что (необязательно)'), dateField()],
+    'Сохранить',
+    function (v) {
+      var amount = num(v.amount);
+      if (!v.person) return 'Напиши, кому';
+      if (!(amount > 0)) return 'Введи сумму';
+      if (badDate(v.date)) return 'Проверь дату';
+      save([addOp({ type: 'debt', amount: amount, person: v.person, comment: v.comment, date: pickDate(v.date), source: 'app' })]);
+    });
+}
+
+// Возврат сначала закрывает выбранный долг, потом другие долги того же друга, начиная со старого.
+// Что осталось, это поступление. debts меняется: уменьшается остаток.
+function allocate(debts, id, amount) {
+  var first = debts.filter(function (d) { return d.id === id; })[0];
+  var key = sameName(first.person);
+  var order = [first].concat(debts.filter(function (d) { return d !== first && sameName(d.person) === key; }).sort(byDate).reverse());
+  var parts = [], rest = amount;
+  order.forEach(function (d) {
+    var take = round(Math.min(d.left, rest));
+    if (take <= 0) return;
+    d.left = round(d.left - take);
+    rest = round(rest - take);
+    parts.push({ debt: d, amount: take });
+  });
+  return { person: first.person, parts: parts, rest: rest };
+}
+function allocationText(a) {
+  return a.parts.map(function (p) { return money(p.amount) + ' в долг от ' + stamp(p.debt.date); })
+    .concat(a.rest ? [money(a.rest) + ' в поступления'] : []).join(', ');
+}
+// Записи одного перевода получают общую метку с полной суммой, чтобы выписка узнала его снова.
+function allocationRecords(a, amount, source, tag, extra) {
+  var list = a.parts.map(function (p) { return { type: 'repay', amount: p.amount, ref: p.debt.id, person: a.person }; });
+  if (a.rest) list.push({ type: 'income', amount: a.rest, category: 'От друзей', note: a.person });
+  var mark = list.length > 1 || a.rest ? source + ':' + amount + ':' + tag : source;
+  list.forEach(function (r) { r.source = mark; Object.assign(r, extra || {}); });
+  return list;
+}
+
+function repay(d, left) {
+  var debt = byId(d.id);
+  var comment = input('comment', 'За что', debtAbout(d.id));
+  // Сохраняет только комментарий, долг остаётся как был.
+  var keep = el('button', '', 'Сохранить комментарий'); keep.type = 'button'; keep.style.marginBottom = '10px';
+  keep.onclick = function () {
+    if (busy) return;
+    save([updateOp({ id: debt.id, comment: comment.value.trim() })]);
+  };
+  var seen = null;
+  open(d.person + ': осталось ' + money(left),
+    [input('amount', 'Сколько вернули, ₸', left, 'text', 'big'), comment, keep],
+    'Вернули',
+    function (v) {
+      var amount = num(v.amount);
+      if (!(amount > 0)) return 'Введи сумму';
+      var a = allocate(openDebts(), d.id, amount);
+      if (amount > left && seen !== amount) { seen = amount; return allocationText(a) + '. Нажми ещё раз.'; }
+      save(allocationRecords(a, amount, 'app', formId).map(addOp));
+    },
+    function () {
+      var paid = paidOn(debt);
+      if (paid && seen !== 'del') { seen = 'del'; return $('msg').textContent = 'Вместе с долгом удалятся возвраты на ' + money(paid) + '. Нажми «Точно удалить?» ещё раз.'; }
+      save([removeOp(debt)]);
+    });
+}
+
+function debtEdit(r) {
+  var shared = String(r.ref).indexOf('split') === 0;
+  var amountInput = input('amount', 'Сумма, ₸', r.amount, 'text', 'big');
+  amountInput.readOnly = shared;
+  var fields = [amountInput];
+  if (shared) fields.push(el('div', 'muted', 'Долг из общака: сумму меняй в самой покупке кнопкой «Пересчитать общак».'));
+  var sure = false;
+  fields.push(input('person', 'Кому', r.person), input('comment', 'За что', r.comment), dateField(r));
+  open('Долг', fields, 'Сохранить', function (v) {
+    var amount = num(v.amount), paid = paidOn(r);
+    if (!v.person) return 'Напиши, кому';
+    if (!(amount > 0) || amount < paid) return 'Сумма не меньше возвращённого: ' + money(paid);
+    if (badDate(v.date)) return 'Проверь дату';
+    var data = { id: r.id, amount: amount, person: v.person, comment: v.comment };
+    var date = pickDate(v.date, r);
+    if (date) data.date = date;
+    save([updateOp(data)]);
+  }, function () {
+    var paid = paidOn(r);
+    if (paid && !sure) { sure = true; return $('msg').textContent = 'Вместе с долгом удалятся возвраты на ' + money(paid) + '. Нажми «Точно удалить?» ещё раз.'; }
+    save([removeOp(r)]);
+  });
+}
+
+function repayEdit(r) {
+  open('Вернули долг: ' + r.person, [input('amount', 'Сумма, ₸', r.amount, 'text', 'big'), dateField(r)], 'Сохранить', function (v) {
+    var amount = num(v.amount), debt = byId(r.ref);
+    var max = debt ? round(debt.amount - paidOn(debt) + Number(r.amount)) : amount;
+    if (!(amount > 0) || amount > max) return 'Введи сумму не больше ' + money(max);
+    if (badDate(v.date)) return 'Проверь дату';
+    var data = { id: r.id, amount: amount };
+    var date = pickDate(v.date, r);
+    if (date) data.date = date;
+    save([updateOp(data)]);
+  }, function () { save([removeOp(r)]); });
+}
+
+function checkInfo(r) {
+  open('Сверка ' + stamp(r.date), [el('div', 'muted', 'Остаток ' + money(r.amount) + (r.note ? ' (' + r.note + ')' : '') + '. Если ошибся, удали и сверь заново.')], 'Понятно',
+    function () { $('dlg').close(); },
+    function () { save([removeOp(r)]); });
+}
+
+function rowButton(title, sub, amount, cls, onClick) {
+  var b = el('button', 'row ' + (cls || ''));
+  var left = el('span', '', title);
+  left.appendChild(el('small', '', sub));
+  b.appendChild(left);
+  b.appendChild(el('b', '', amount));
+  b.onclick = onClick;
+  return b;
+}
+
+var viewMonth = day().slice(0, 7);
+var sum = function (list) { return list.reduce(function (s, r) { return s + Number(r.amount); }, 0); };
+
+function shiftMonth(month, by) {
+  var d = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+}
+// Траты месяца; возврат покупки вычитается.
+function spentIn(month, untilDay) {
+  return rows.filter(function (r) { return (r.type === 'expense' || r.type === 'refund') && r.date.slice(0, 7) === month && (!untilDay || Number(r.date.slice(8, 10)) <= untilDay); })
+    .map(function (r) { return r.type === 'refund' ? { date: r.date, category: r.category, amount: -r.amount } : r; });
+}
+
+// Сравнение с прошлым месяцем; текущий сравнивается за те же дни.
+function renderCompare() {
+  var current = viewMonth === day().slice(0, 7);
+  var before = spentIn(shiftMonth(viewMonth, -1), current ? new Date().getDate() : 0);
+  if (!before.length) return $('compare').textContent = '';
+  var diff = sum(spentIn(viewMonth)) - sum(before);
+  var than = current ? ' за те же дни прошлого месяца' : ' в месяце до этого';
+  $('compare').textContent = Math.round(diff) ? 'На ' + money(Math.abs(diff)) + (diff > 0 ? ' больше' : ' меньше') + ', чем' + than : 'Столько же, сколько' + than;
+}
+
+function renderDaily() {
+  var box = $('daily');
+  box.hidden = viewMonth !== day().slice(0, 7);
+  var balance = expected();
+  if (!S.stipendDay) return box.textContent = 'Укажи день стипендии в настройках, и я посчитаю, сколько можно тратить в день.';
+  if (balance === null) return box.textContent = 'Сделай сверку остатка во вкладке «Банк», и я посчитаю, сколько можно тратить в день.';
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var payday = function (shift) {
+    var last = new Date(now.getFullYear(), now.getMonth() + shift + 1, 0).getDate();
+    return new Date(now.getFullYear(), now.getMonth() + shift, Math.min(S.stipendDay, last));
+  };
+  var shift = payday(0) > now ? 0 : 1;
+  // Стипендия пришла раньше срока (не больше чем на 15 дней): ждём уже следующую.
+  var early = rows.some(function (r) {
+    if (r.type !== 'income' || r.category !== 'Стипендия') return false;
+    var before = (payday(shift) - new Date(r.date.slice(0, 10) + 'T00:00')) / 864e5;
+    return before >= 0 && before <= 15;
+  });
+  var next = payday(early ? shift + 1 : shift);
+  var days = Math.round((next - now) / 864e5);
+  box.textContent = 'Можно тратить ' + money(Math.max(0, Math.floor(balance / days))) + ' в день до стипендии (дней: ' + days + ')';
+}
+
+var openPeople = {};
+// Долги собраны по людям; нажатие раскрывает каждый долг отдельно.
+function renderDebts() {
+  var people = {}, order = [];
+  openDebts().forEach(function (d) {
+    var key = String(d.person).trim().toLowerCase();
+    if (!people[key]) { people[key] = { name: d.person, total: 0, list: [] }; order.push(key); }
+    people[key].total += d.left;
+    people[key].list.push(d);
+  });
+  $('debts').textContent = '';
+  var owed = order.reduce(function (s, k) { return s + people[k].total; }, 0);
+  $('debt-card').textContent = '';
+  var label = el('span', '', 'Мне должны');
+  label.appendChild(el('small', '', order.length ? order.map(function (k) { return people[k].name; }).join(', ') : 'никто не должен'));
+  $('debt-card').appendChild(label);
+  $('debt-card').appendChild(el('b', '', money(owed) + ' ›'));
+  order.forEach(function (key) {
+    var p = people[key];
+    $('debts').appendChild(rowButton(p.name, 'долгов: ' + p.list.length + (openPeople[key] ? ' ▴' : ' ▾'), money(p.total), '', function () {
+      openPeople[key] = !openPeople[key];
+      renderDebts();
+    }));
+    if (!openPeople[key]) return;
+    p.list.slice().sort(byDate).forEach(function (d) {
+      var about = debtAbout(d.id);
+      $('debts').appendChild(rowButton(stamp(d.date), (about ? '💬 ' + about + '\n' : '') + 'нажми, чтобы отметить возврат', money(d.left), 'inner', function () { repay(d, d.left); }));
+    });
+  });
+  if (!order.length) $('debts').appendChild(el('div', 'muted', 'Никто не должен'));
+}
+
+// Комментарий показывается отдельной строкой.
+function remark(r) { return r.comment ? '\n💬 ' + r.comment : ''; }
+
+// За что долг: свой комментарий, а для общака комментарий или магазин из покупки.
+function debtAbout(id) {
+  var debt = rows.filter(function (r) { return r.id === id; })[0];
+  if (debt.comment) return debt.comment;
+  var ref = String(debt.ref);
+  if (ref.indexOf('split') !== 0) return '';
+  var bought = rows.filter(function (r) {
+    if (r.type !== 'expense' || !fullOf(r)) return false;
+    // Старые долги без привязки: только если в тот день был один общак.
+    return ref === 'split' ? r.date.slice(0, 10) === debt.date.slice(0, 10) : ref === 'split:' + groupOf(r) || ref === 'split:' + r.id;
+  });
+  return bought.length === 1 ? bought[0].comment || bought[0].note || bought[0].category : '';
+}
+
+// Пять последних трат; всё остальное во вкладке «История».
+function renderList() {
+  var expenses = rows.filter(function (r) { return r.type === 'expense'; }).reverse().sort(byDate);
+  $('list').textContent = '';
+  expenses.slice(0, 5).forEach(function (r) {
+    $('list').appendChild(rowButton(r.sub || r.category, stamp(r.date) + (r.note ? ' · ' + r.note : '') + remark(r) + (doubled(r) ? '\n⚠ похоже на дубль' : ''), money(r.amount), '', function () { expense(r.category, r); }));
+  });
+  if (!expenses.length) $('list').appendChild(el('div', 'muted', 'Пока пусто. Нажми «＋» внизу, чтобы записать первую трату.'));
+}
+
+// Одна покупка записана и iPhone, и вручную.
+function doubled(r) {
+  if (!isAuto(r) && r.source !== 'app') return false;
+  return rows.some(function (x) {
+    return x.type === 'expense' && (isAuto(r) ? x.source === 'app' : isAuto(x)) && x.date.slice(0, 10) === r.date.slice(0, 10) && Math.abs((fullOf(x) || x.amount) - (fullOf(r) || r.amount)) <= S.dup;
+  });
+}
+
+// ---------- История: все операции, включая возвраты долгов и сверки ----------
+var historyKind = 'all', historyShown = 100;
+var KINDS = { all: 'Все', expense: 'Траты', income: 'Доходы', debt: 'Долги', check: 'Сверки' };
+var GROUP = { expense: 'expense', refund: 'expense', income: 'income', debt: 'debt', repay: 'debt', check: 'check' };
+
+function openRecord(r) {
+  if (r.type === 'expense') return expense(r.category, r);
+  if (r.type === 'income') return income(r);
+  if (r.type === 'refund') return refund(r);
+  if (r.type === 'debt') return debtEdit(r);
+  if (r.type === 'repay') return repayEdit(r);
+  checkInfo(r);
+}
+
+function renderHistory() {
+  $('kinds').textContent = '';
+  Object.keys(KINDS).forEach(function (k) {
+    var b = el('button', '', KINDS[k]); b.type = 'button';
+    b.setAttribute('aria-pressed', String(k === historyKind));
+    b.onclick = function () { historyKind = k; historyShown = 100; renderHistory(); };
+    $('kinds').appendChild(b);
+  });
+  var query = $('search').value.trim().toLowerCase();
+  var list = rows.filter(function (r) {
+    if (historyKind !== 'all' && GROUP[r.type] !== historyKind) return false;
+    return !query || [r.note, r.raw, r.comment, r.sub, r.category, r.person, String(r.amount), stamp(r.date)].join(' ').toLowerCase().indexOf(query) >= 0;
+  }).reverse().sort(byDate);
+  $('history').textContent = '';
+  list.slice(0, historyShown).forEach(function (r) {
+    var title = { expense: r.sub || r.category, refund: 'Возврат покупки', income: r.category, debt: 'Дал в долг: ' + r.person, repay: 'Вернули долг: ' + r.person, check: 'Сверка остатка' }[r.type];
+    var sign = { expense: '−', debt: '−', income: '+', repay: '+', refund: '+' }[r.type] || '';
+    $('history').appendChild(rowButton(title, stamp(r.date) + (r.note ? ' · ' + r.note : '') + remark(r), sign + money(r.amount), sign === '+' ? 'plus' : '', function () { openRecord(r); }));
+  });
+  if (list.length > historyShown) {
+    var next = el('button', 'wide', 'Показать ещё'); next.type = 'button';
+    next.onclick = function () { historyShown += 100; renderHistory(); };
+    $('history').appendChild(next);
+  }
+  if (!list.length) $('history').appendChild(el('div', 'muted', query ? 'Ничего не нашлось' : 'Пока пусто'));
+}
+
+function show(all) {
+  rows = all;
+  rows.forEach(function (r) {
+    // Таблица отдаёт «0:00» вместо «00:00».
+    r.date = String(r.date).replace(/ (\d):/, ' 0$1:');
+    // raw: как записано в таблице; note: с названием из правила.
+    if (r.raw === undefined) r.raw = noStamp(r.note);
+    if (r.rawCategory === undefined) r.rawCategory = r.category;
+    // Категория с опечаткой из «Команд» не должна теряться: ищем похожую, иначе «Остальное».
+    if ((r.type === 'expense' || r.type === 'refund') && !ALL.some(function (c) { return c.name === r.category; })) {
+      var typed = sameName(r.category);
+      var close = typed && CATS.filter(function (c) { var n = c.name.toLowerCase(); return n.indexOf(typed) === 0 || typed.indexOf(n) === 0; })[0];
+      r.category = close ? close.name : 'Остальное';
+    }
+    var rule = r.type === 'expense' && ruleFor(r.raw);
+    r.note = rule && rule.note ? rule.note : r.raw;
+  });
+  var month = day().slice(0, 7);
+  var spent = spentIn(viewMonth);
+  var title = new Date(viewMonth + '-01T00:00').toLocaleDateString('ru-RU', viewMonth.slice(0, 4) === month.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' });
+  $('month').textContent = 'Потрачено за ' + title;
+  $('total').textContent = money(sum(spent));
+  $('next').disabled = viewMonth >= month;
+  renderCompare();
+  renderDaily();
+
+  $('cats').textContent = '';
+  $('legend').textContent = '';
+  var from = 0, parts = [];
+  var positive = ALL.reduce(function (s, c) { return s + Math.max(0, sum(spent.filter(function (r) { return r.category === c.name; }))); }, 0);
+  ALL.forEach(function (c) {
+    var value = sum(spent.filter(function (r) { return r.category === c.name; }));
+    if (c !== UNKNOWN) {
+      var b = el('button', 'cat'); b.style.background = c.color;
+      var head = el('span', 'head');
+      head.appendChild(el('i', '', c.icon));
+      head.appendChild(el('span', '', c.name));
+      b.appendChild(head);
+      b.appendChild(el('small', '', c.hint));
+      b.appendChild(el('b', '', money(value)));
+      b.onclick = function () { openCategory(c.name); };
+      $('cats').appendChild(b);
+    }
+    // Если возвраты больше трат, в диаграмму категория не попадает.
+    if (value <= 0) return;
+    var share = value / positive * 100;
+    parts.push(c.dot + ' ' + from + '% ' + (from + share) + '%');
+    from += share;
+    var item = el('li', '', c.name);
+    item.onclick = function () { openCategory(c.name); };
+    var dot = el('i'); dot.style.background = c.dot;
+    item.insertBefore(dot, item.firstChild);
+    item.appendChild(el('b', '', Math.round(share) + '%'));
+    $('legend').appendChild(item);
+  });
+  $('donut').style.background = parts.length ? 'conic-gradient(' + parts.join(',') + ')' : 'var(--fill)';
+  if (!parts.length) $('legend').appendChild(el('li', 'muted', 'Здесь появится, куда уходят деньги'));
+
+  renderDebts();
+  renderList();
+
+  var earned = sum(rows.filter(function (r) { return r.type === 'income' && r.date.slice(0, 7) === viewMonth; }));
+  $('earned').textContent = earned ? 'Доходы: +' + money(earned) : '';
+  renderHistory();
+
+  renderCategory();
+
+  var last = lastCheck();
+  if (last < 0) $('checked').textContent = 'Ещё не было. Первая сверка просто запомнит остаток.';
+  else {
+    var d = rows[last].date;
+    var old = Date.now() - new Date(d.slice(0, 10) + 'T00:00').getTime() > 7 * 864e5;
+    $('checked').textContent = 'Последняя: ' + stamp(d) + (old ? '. Пора сверить!' : '');
+  }
+}
+
+var openCat = '';
+
+function go(tab) {
+  ['home', 'cat', 'debts', 'history', 'bank', 'settings'].forEach(function (t) { $('tab-' + t).hidden = t !== tab; });
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) {
+    if (b.dataset.tab === (tab === 'cat' || tab === 'debts' ? 'home' : tab)) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+}
+
+function openCategory(name) {
+  openCat = name;
+  renderCategory();
+  go('cat');
+}
+
+// Все траты одной категории: на что, когда и сколько, по месяцам.
+function renderCategory() {
+  if (!openCat) return;
+  var list = rows.filter(function (r) { return (r.type === 'expense' || r.type === 'refund') && r.category === openCat; }).reverse().sort(byDate);
+  var total = function (month) {
+    return money(sum(spentIn(month).filter(function (r) { return r.category === openCat; })));
+  };
+  $('cat-title').textContent = openCat;
+  $('cat-total').textContent = 'В этом месяце: ' + total(day().slice(0, 7));
+  $('cat-add').hidden = openCat === UNKNOWN.name;
+  $('cat-list').textContent = '';
+  var shown = '';
+  list.forEach(function (r) {
+    var month = r.date.slice(0, 7);
+    if (month !== shown) {
+      shown = month;
+      var title = new Date(month + '-01T00:00').toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      $('cat-list').appendChild(el('h2', '', title + ' · ' + total(month)));
+    }
+    var back = r.type === 'refund';
+    $('cat-list').appendChild(rowButton(back ? 'Возврат покупки' : r.note || r.sub || 'Без описания', stamp(r.date) + (back && r.note ? ' · ' + r.note : r.sub && r.note ? ' · ' + r.sub : '') + remark(r), (back ? '+' : '') + money(r.amount), back ? 'plus' : '', function () { openRecord(r); }));
+  });
+  if (!list.length) $('cat-list').appendChild(el('div', 'muted', 'Здесь пока нет трат.'));
+}
+
+$('back').onclick = function () { go('home'); };
+$('cat-add').onclick = function () { expense(openCat); };
+Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) {
+  b.onclick = function () { go(b.dataset.tab); };
+});
+
+// Записи лежат в порядке добавления, поэтому всё после сверки произошло позже неё.
+function lastCheck() {
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i].type === 'check') return i;
+  return -1;
+}
+
+// Сколько должно быть на счетах по записям.
+function expected() {
+  var last = lastCheck();
+  if (last < 0) return null;
+  var sign = { income: 1, repay: 1, refund: 1, expense: -1, debt: -1 };
+  var checked = rows[last].date.slice(0, 10);
+  var old = {};
+  rows.slice(0, last).forEach(function (r) { old['split:' + r.id] = true; if (fullOf(r)) old['split:' + groupOf(r)] = true; });
+  return rows.slice(last + 1).filter(function (r) {
+    var date = r.date.slice(0, 10);
+    // Всё, что случилось до сверки, уже есть в остатке, даже если записано позже.
+    // Без времени в день сверки тоже «до», если при загрузке выписки не выбрано «после».
+    var before = date < checked || (date === checked && r.date.slice(11, 16) === '00:00' && String(r.source).indexOf('bankafter') !== 0);
+    return !old[r.ref] && !before;
+  }).reduce(function (s, r) { return s + (sign[r.type] || 0) * Number(r.amount); }, Number(rows[last].amount));
+}
+
+$('check').onclick = function () {
+  var seen = null;
+  var fields = [el('div', 'muted', 'Сколько сейчас на счетах? Считай каждый раз одни и те же счета.')];
+  BANKS.forEach(function (b) {
+    var i = input(b, b + ', ₸');
+    i.inputMode = 'decimal';
+    fields.push(i);
+  });
+  open('Сверка остатка', fields, 'Сверить', function (v) {
+    var values = BANKS.map(function (b) { return v[b] === '' ? NaN : num(v[b]); });
+    if (!values.every(function (x) { return x >= 0; })) return 'Заполни все поля (можно 0)';
+    var actual = values.reduce(function (s, x) { return s + x; }, 0);
+    var should = expected();
+    var diff = should === null ? 0 : Math.round(should - actual);
+    var check = { id: formId, type: 'check', amount: actual, category: 'Сверка', note: BANKS.map(function (b, n) { return b + ' ' + values[n]; }).join(', '), source: 'app' };
+    // Первое нажатие показывает разницу, второе записывает.
+    if (seen !== check.note) {
+      seen = check.note;
+      if (should === null) return 'Запомню ' + money(actual) + '. Нажми ещё раз.';
+      // Расхождение в пределах допуска считается погрешностью и не записывается.
+      if (Math.abs(diff) <= S.check) return 'Всё сходится' + (diff ? ' (расхождение ' + money(Math.abs(diff)) + ')' : '') + '. Нажми ещё раз.';
+      return (diff > 0 ? 'Не записано трат на ' : 'Не записано поступлений на ') + money(Math.abs(diff)) + '. Нажми ещё раз.';
+    }
+    if (Math.abs(diff) <= S.check) return save([addOp(check)]);
+    // Разница привязана к сверке: удаление сверки удалит и её.
+    save([addOp({ type: diff > 0 ? 'expense' : 'income', amount: Math.abs(diff), category: UNKNOWN.name, ref: formId, source: 'check' }), addOp(check)]);
+  });
+};
+
+// "2026-12-26 22:11" → "26.12, 22:11"
+function stamp(date) {
+  var time = date.slice(11, 16);
+  return date.slice(8, 10) + '.' + date.slice(5, 7) + (time === '00:00' ? '' : ', ' + time);
+}
+
+function income(row) {
+  open(row ? 'Изменить поступление' : 'Поступление',
+    [input('amount', 'Сумма, ₸', row && row.amount, 'text', 'big'), input('note', 'От кого (необязательно)', row && row.note), dateField(row)],
+    'Сохранить',
+    function (v) {
+      var amount = num(v.amount);
+      if (!(amount > 0)) return 'Введи сумму';
+      if (badDate(v.date)) return 'Проверь дату';
+      var date = pickDate(v.date, row);
+      var data = row ? { id: row.id, amount: amount, note: v.note } : { type: 'income', amount: amount, category: 'От родных', note: v.note, source: 'app' };
+      if (date) data.date = date;
+      save([row ? updateOp(data) : addOp(data)]);
+    },
+    row && function () { save([removeOp(row)]); });
+}
+
+// Магазин вернул деньги: сумма вычитается из трат категории и не считается доходом.
+function refund(row) {
+  var select = el('select'); select.name = 'category'; select.setAttribute('aria-label', 'Категория');
+  CATS.forEach(function (c) { var o = el('option', '', c.name); o.value = c.name; select.appendChild(o); });
+  if (row) select.value = row.category;
+  open('Возврат покупки',
+    [input('amount', 'Сколько вернули, ₸', row && row.amount, 'text', 'big'), select, input('note', 'Магазин (необязательно)', row && row.note), dateField(row)],
+    'Сохранить',
+    function (v) {
+      var amount = num(v.amount);
+      if (!(amount > 0)) return 'Введи сумму';
+      if (badDate(v.date)) return 'Проверь дату';
+      var date = pickDate(v.date, row);
+      var data = row ? { id: row.id, amount: amount, category: v.category, note: v.note } : { type: 'refund', amount: amount, category: v.category, note: v.note, source: 'app' };
+      if (date) data.date = date;
+      save([row ? updateOp(data) : addOp(data)]);
+    },
+    row && function () { save([removeOp(row)]); });
+}
+
+$('history-open').onclick = function () { go('history'); };
+$('debt-card').onclick = function () { go('debts'); };
+$('debts-back').onclick = function () { go('home'); };
+$('add').onclick = addSheet;
+
+// Места, где платил хотя бы три раза за 30 дней, до трёх самых частых.
+// То, что чаще пишет Apple Pay, сюда не входит: кнопка только создала бы дубль.
+function frequent() {
+  var from = new Date(); from.setDate(from.getDate() - 30);
+  var since = from.getFullYear() + '-' + pad(from.getMonth() + 1) + '-' + pad(from.getDate());
+  var places = {};
+  rows.forEach(function (r) {
+    var name = r.type === 'expense' && r.date.slice(0, 10) >= since && sameName(r.note);
+    if (!name) return;
+    var p = places[name] || (places[name] = { count: 0, pay: 0 });
+    p.count++;
+    if (r.source === 'applepay') p.pay++;
+    // Категория и вариант берутся из последнего раза.
+    if (!p.last || r.date >= p.last.date) p.last = r;
+  });
+  return Object.keys(places).map(function (k) { return places[k]; })
+    .filter(function (p) { return p.count >= 3 && p.pay * 2 <= p.count; })
+    .sort(function (a, b) { return b.count - a.count; })
+    .slice(0, 3);
+}
+
+// Частая покупка: остаётся ввести только сумму.
+function quick(last) {
+  var seen = null;
+  var about = el('div', 'muted', last.category + (last.sub ? ' · ' + last.sub : '') + ', сегодня');
+  about.style.marginBottom = '10px';
+  var amountInput = input('amount', 'Сумма, ₸', '', 'text', 'big');
+  open(last.note, [amountInput, about], 'Сохранить', function (v) {
+    var amount = num(v.amount);
+    if (!(amount > 0)) return 'Введи сумму';
+    var twin = rows.filter(function (r) { return r.type === 'expense' && r.date.slice(0, 10) === day() && Math.abs((fullOf(r) || r.amount) - amount) <= S.dup; })[0];
+    if (twin && seen !== amount) { seen = amount; return 'Похожая трата уже есть: ' + recorded(twin) + '. Если это другая, нажми ещё раз.'; }
+    // Пишется имя как в таблице: название из правила подставится само.
+    save([addOp({ id: formId, type: 'expense', amount: amount, category: last.category, sub: last.sub, note: last.raw, source: 'app' })]);
+  });
+  amountInput.focus();
+}
+
+// Окно «＋»: все способы что-то записать в одно-два нажатия.
+function addSheet() {
+  var tile = function (box, icon, label, color, click) {
+    var b = el('button', color ? 'pastel' : ''); b.type = 'button';
+    if (color) b.style.background = color;
+    b.appendChild(el('i', '', icon));
+    b.appendChild(el('span', '', label));
+    b.onclick = function () { click(b); };
+    box.appendChild(b);
+    return b;
+  };
+  var spend = el('div', 'tiles'), other = el('div', 'tiles');
+  CATS.forEach(function (c) { tile(spend, c.icon, c.name, c.color, function () { expense(c.name); }); });
+  if (STIPEND) tile(other, '🎓', 'Стипендия ' + money(STIPEND), '', function (b) {
+    var already = rows.some(function (r) { return r.type === 'income' && r.category === 'Стипендия' && r.date.slice(0, 7) === day().slice(0, 7); });
+    if (already && !b.dataset.sure) { b.dataset.sure = 1; b.lastChild.textContent = 'Уже есть. Ещё раз?'; return; }
+    if (!busy) save([addOp({ id: formId, type: 'income', amount: STIPEND, category: 'Стипендия', source: 'app' })]);
+  });
+  tile(other, '💝', 'От родных', '', function () { income(); });
+  tile(other, '↩️', 'Возврат покупки', '', function () { refund(); });
+  tile(other, '🤝', 'Дать в долг', '', function () { lendDialog(); });
+  var t1 = el('div', 'muted', 'Трата'), t2 = el('div', 'muted', 'Доход и долг');
+  t1.style.marginBottom = t2.style.marginBottom = '8px';
+  var tail = el('div'); tail.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
+  var usual = [], places = frequent();
+  if (places.length) {
+    var t0 = el('div', 'muted', 'Часто'); t0.style.marginBottom = '8px';
+    var chips = el('div', 'chips');
+    places.forEach(function (p) {
+      var b = el('button', '', p.last.note); b.type = 'button';
+      b.onclick = function () { quick(p.last); };
+      chips.appendChild(b);
+    });
+    usual = [t0, chips];
+  }
+  open('Добавить', usual.concat([t1, spend, t2, other, tail]), null);
+  $('dlg').className = 'sheet';
+}
+
+$('search').oninput = renderHistory;
+$('prev').onclick = function () { viewMonth = shiftMonth(viewMonth, -1); show(rows); };
+$('next').onclick = function () { viewMonth = shiftMonth(viewMonth, 1); show(rows); };
+
+// ---------- Настройки ----------
+var DEFAULTS = {
+  friends: FRIENDS, stipend: STIPEND, stipendDay: 0, dup: 10, check: 100, theme: '', cats: {}, rules: [], payees: []
+};
+CATS.forEach(function (c) { DEFAULTS.cats[c.name] = { hint: c.hint, subs: c.subs }; });
+var S = JSON.parse(JSON.stringify(DEFAULTS));
+
+var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(theme) {
+  if (theme !== 'light' && theme !== 'dark') theme = systemDark.matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+}
+systemDark.addEventListener('change', function () { applyTheme(S.theme); });
+
+function applySettings(saved) {
+  S = JSON.parse(JSON.stringify(DEFAULTS));
+  if (typeof saved === 'string') {
+    var own = JSON.parse(saved);
+    Object.keys(own).forEach(function (k) { S[k] = own[k]; });
+    // Раньше был только переключатель тёмной темы.
+    if (!S.theme) S.theme = S.dark ? 'dark' : 'auto';
+    store('theme', S.theme);
+  }
+  CATS.forEach(function (c) {
+    var own = S.cats[c.name] || DEFAULTS.cats[c.name];
+    c.hint = own.hint; c.subs = own.subs;
+  });
+  FRIENDS = S.friends;
+  STIPEND = S.stipend;
+  STIPEND_LABEL = '+ Стипендия ' + STIPEND.toLocaleString('ru-RU') + ' ₸';
+  applyTheme(S.theme || store('theme'));
+  renderSettings();
+}
+
+function saveSettings(change) {
+  var next = JSON.parse(JSON.stringify(S));
+  change(next);
+  setBusy(true);
+  call('settings', { json: JSON.stringify(next) }, function (saved) {
+    // Старый Код.gs не знает про настройки и присылает записи.
+    if (typeof saved !== 'string') {
+      busy = false;
+      return open('Настройки не сохранились', [el('div', 'muted', 'Замени в Apps Script файл Код.gs и разверни новую версию.')], 'Понятно', function () { $('dlg').close(); });
+    }
+    if ($('dlg').open) $('dlg').close();
+    store('settingsCache', saved);
+    applySettings(saved);
+    show(rows);
+  });
+}
+
+function area(name, label, value) {
+  var box = el('label', 'muted', label);
+  var t = el('textarea'); t.name = name; t.value = value;
+  box.appendChild(t);
+  return box;
+}
+function field(name, label, value) {
+  var box = el('label', 'muted', label);
+  var i = input(name, label, value);
+  i.inputMode = 'numeric';
+  box.appendChild(i);
+  return box;
+}
+var linesOf = function (text) {
+  return text.split('\n').map(function (s) { return s.trim(); }).filter(function (s, i, all) { return s && all.indexOf(s) === i; });
+};
+
+function editRule(rule) {
+  var payees = recentPayees();
+  if (rule && payees.indexOf(rule.payee) < 0) payees.unshift(rule.payee);
+  if (!payees.length) return open('Новое правило', [el('div', 'muted', 'Пока не из кого выбрать. Загрузи выписку во вкладке «Банк»: получатели появятся здесь.')], 'Понятно', function () { $('dlg').close(); });
+  var select = function (name, label, options, value) {
+    var box = el('label', 'muted', label);
+    var s = el('select'); s.name = name;
+    options.forEach(function (o) { var x = el('option', '', o); x.value = o; s.appendChild(x); });
+    if (value) s.value = value;
+    box.appendChild(s);
+    return box;
+  };
+  var title = el('label', 'muted', 'Как называть (например, столовая у дома)');
+  title.appendChild(input('title', 'Как называть', rule && rule.note));
+  open(rule ? 'Изменить правило' : 'Новое правило', [
+    select('payee', 'Получатель из недавних', payees, rule && rule.payee),
+    select('category', 'Категория', CATS.map(function (c) { return c.name; }), rule && rule.category),
+    title
+  ], 'Сохранить', function () {
+    var f = $('form').elements;
+    var next = { payee: f.payee.value, category: f.category.value, note: f.title.value.trim() };
+    saveSettings(function (n) {
+      n.rules = n.rules.filter(function (x) { return sameName(x.payee) !== sameName(next.payee) && (!rule || sameName(x.payee) !== sameName(rule.payee)); });
+      n.rules.push(next);
+    });
+  }, rule && function () {
+    saveSettings(function (n) { n.rules = n.rules.filter(function (x) { return sameName(x.payee) !== sameName(rule.payee); }); });
+  });
+}
+$('rule-add').onclick = function () { editRule(); };
+
+function renderSettings() {
+  $('set-rules').textContent = '';
+  S.rules.forEach(function (rule) {
+    $('set-rules').appendChild(rowButton(rule.note || rule.payee, rule.payee + ' → ' + rule.category, '›', '', function () { editRule(rule); }));
+  });
+  $('set-cats').textContent = '';
+  CATS.forEach(function (c) {
+    $('set-cats').appendChild(rowButton(c.icon + ' ' + c.name, c.hint, '›', '', function () {
+      var hint = el('label', 'muted', 'Подпись под названием');
+      hint.appendChild(input('hint', 'Подпись под названием', c.hint));
+      open(c.name, [hint, area('subs', 'Варианты при записи, каждый с новой строки', c.subs.join('\n'))], 'Сохранить', function () {
+        var f = $('form').elements;
+        saveSettings(function (n) { n.cats[c.name] = { hint: f.hint.value.trim(), subs: linesOf(f.subs.value) }; });
+      });
+    }));
+  });
+  var other = $('set-other');
+  other.textContent = '';
+  other.appendChild(rowButton('Друзья для общака', S.friends.join(', ') || 'пусто', '›', '', function () {
+    open('Друзья для общака', [area('friends', 'Каждое имя с новой строки', S.friends.join('\n'))], 'Сохранить', function () {
+      var list = linesOf($('form').elements.friends.value);
+      saveSettings(function (n) { n.friends = list; });
+    });
+  }));
+  other.appendChild(rowButton('Стипендия', money(S.stipend) + (S.stipendDay ? ', ' + S.stipendDay + ' числа' : ', день не указан'), '›', '', function () {
+    open('Стипендия', [field('amount', 'Сумма, ₸', S.stipend), field('payday', 'Какого числа приходит', S.stipendDay || '')], 'Сохранить', function (v) {
+      var amount = num(v.amount), payday = num(v.payday || 0);
+      if (!(amount > 0)) return 'Введи сумму';
+      if (!(payday >= 0 && payday <= 31 && payday === Math.round(payday))) return 'День: число от 1 до 31';
+      saveSettings(function (n) { n.stipend = amount; n.stipendDay = payday; });
+    });
+  }));
+  other.appendChild(rowButton('Допуски', 'дубликаты ' + money(S.dup) + ', сверка ' + money(S.check), '›', '', function () {
+    open('Допуски', [field('dup', 'Дубликаты: на каждую операцию, ₸', S.dup), field('check', 'Сверка: на всю разницу, ₸', S.check)], 'Сохранить', function (v) {
+      var dup = v.dup === '' ? NaN : num(v.dup), check = v.check === '' ? NaN : num(v.check);
+      if (!(dup >= 0 && check >= 0)) return 'Введи оба числа (можно 0)';
+      saveSettings(function (n) { n.dup = dup; n.check = check; });
+    });
+  }));
+  var THEMES = { auto: 'Как на телефоне', light: 'Светлая', dark: 'Тёмная' };
+  var theme = S.theme || 'auto';
+  other.appendChild(rowButton('Тема', THEMES[theme], theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🌓', '', function () {
+    var next = { auto: 'light', light: 'dark', dark: 'auto' }[theme];
+    saveSettings(function (n) { n.theme = next; delete n.dark; });
+  }));
+  other.appendChild(rowButton('Память телефона', remembered ? 'Работает: данные прошлого запуска найдены' : 'При этом запуске сохранённых данных не нашлось', remembered ? '✓' : '—', '', function () {}));
+  var safety = $('set-safety');
+  safety.textContent = '';
+  safety.appendChild(rowButton('Код для «Команд»', 'Только добавляет траты, прочитать по нему ничего нельзя', '›', '', function () { secretDialog('addkey'); }));
+  safety.appendChild(rowButton('Сменить секретный код', 'Если ссылка или код попали к чужим', '›', '', changeKey));
+}
+
+// Коды выдаёт сервер: action 'addkey' или 'newkey'.
+function secretDialog(action) {
+  var close = function () { $('dlg').close(); };
+  open('Секретный код', [el('div', 'muted', 'Загружаю…')], 'Понятно', close);
+  call(action, {}, function (result) {
+    if (!result || !result.key) return open('Не получилось', [el('div', 'muted', 'Замени в Apps Script файл Код.gs и разверни новую версию.')], 'Понятно', close);
+    var fresh = action === 'newkey';
+    if (fresh) { memoryKey = result.key; linkKey = ''; store('key', result.key); }
+    var inside = web ? 'В этом приложении новый код уже сохранён. ' : 'Открой ссылку приложения с новым кодом после ?k= и заново добавь иконку на экран «Домой». ';
+    var code = input('code', 'Код', result.key); code.readOnly = true;
+    code.onclick = function () { code.select(); };
+    var text = fresh
+      ? 'Старый код больше не действует. ' + inside + 'Если в «Командах» стоял старый код, поставь там код из пункта «Код для Команд».'
+      : 'Впиши этот код в «Командах» в поле key. С ним можно только добавлять траты.';
+    open(fresh ? 'Новый секретный код' : 'Код для «Команд»', [code, el('div', 'muted', text)], 'Понятно', close);
+  });
+}
+function changeKey() {
+  open('Сменить секретный код', [el('div', 'muted', 'Старая ссылка и старый код перестанут работать сразу.')], 'Сменить', function () { secretDialog('newkey'); });
+}
+
+// Сначала показывается сохранённое на телефоне, потом приходят свежие данные.
+function load() {
+  var saved = store('settingsCache');
+  if (saved) applySettings(saved);
+  if (base || outbox.length) render();
+  updating = true; status();
+  call('settings', {}, function (fresh) {
+    store('settingsCache', fresh);
+    applySettings(fresh);
+    if (base || outbox.length) render();
+    refresh();
+  }, function (err) {
+    updating = false;
+    problem = kind(err);
+    status();
+  });
+}
+
+// Приложение можно не закрывать: при возвращении записи обновляются.
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) return;
+  if ($('dlg').open) flush(); else refresh();
+});
+window.addEventListener('online', function () { sending = 0; problem = ''; load(); });
+window.addEventListener('offline', status);
+$('island').onclick = function () { sending = 0; problem = ''; load(); };
+setInterval(function () { if (outbox.length && !document.hidden) flush(); }, 20000);
+
+
+// ---------- Выписка банка ----------
+var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+var byDate = function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; };
+
+function loadScript(src, hash) {
+  return new Promise(function (ok, fail) {
+    var s = document.createElement('script');
+    // Браузер не запустит файл, если его подменили.
+    s.integrity = hash; s.crossOrigin = 'anonymous';
+    s.src = src; s.onload = ok; s.onerror = function () { s.remove(); fail(new Error('нет связи')); };
+    document.head.appendChild(s);
+  });
+}
+
+// Достаёт из PDF строки текста так, как они видны на странице.
+async function pdfLines(file) {
+  // Второй скрипт позволяет работать без отдельного фонового потока.
+  if (!window.pdfjsWorker) await loadScript(PDFJS + 'pdf.worker.min.js', 'sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==');
+  if (!window.pdfjsLib) await loadScript(PDFJS + 'pdf.min.js', 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==');
+  var pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  var lines = [];
+  for (var n = 1; n <= pdf.numPages; n++) {
+    var items = (await (await pdf.getPage(n)).getTextContent()).items.filter(function (i) { return i.str.trim(); });
+    var groups = [];
+    items.sort(function (a, b) { return b.transform[5] - a.transform[5]; }).forEach(function (i) {
+      var g = groups[groups.length - 1];
+      if (g && Math.abs(g.y - i.transform[5]) < 4) g.items.push(i);
+      else groups.push({ y: i.transform[5], items: [i] });
+    });
+    groups.forEach(function (g) {
+      var end = 0;
+      lines.push(g.items.sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) {
+        var gap = i.transform[4] - end > 1 ? ' ' : '';
+        end = i.transform[4] + i.width;
+        return gap + i.str;
+      }).join('').trim());
+    });
+  }
+  return lines;
+}
+
+// Halyk: в строке две даты и колонки «сумма, валюта, приход, расход, комиссия»,
+// а название магазина переносится на следующие строки.
+function parseHalyk(lines) {
+  var N = '(-?\\d{1,3}(?: \\d{3})*,\\d\\d)';
+  var row = new RegExp('^(\\d\\d)\\.(\\d\\d)\\.(\\d{4}) +\\d\\d\\.\\d\\d\\.\\d{4} +(.*?) *' + N + ' +(?:[A-Z]{3} +)?' + N + ' +' + N + ' +' + N);
+  var total = new RegExp('^Всего:? +' + N + ' +' + N + ' +' + N);
+  var value = function (s) { return Number(s.replace(/ /g, '').replace(',', '.')); };
+  var ops = [], expected = null, current = null, extra = 0;
+  lines.forEach(function (raw) {
+    var line = raw.replace(/\s+/g, ' ').trim(), m;
+    if ((m = line.match(total))) expected = value(m[1]) + value(m[2]) + value(m[3]);
+    else if ((m = line.match(row))) {
+      var net = Math.round((value(m[6]) + value(m[7]) + value(m[8])) * 100) / 100;
+      current = { date: m[3] + '-' + m[2] + '-' + m[1] + ' 00:00', amount: Math.abs(net), out: net < 0, kind: 'Перевод', details: m[4] };
+      extra = 0;
+      if (net) ops.push(current);
+    } else if (/^(Выписка|Дата|проведения|операции|Описание|АО |Филиал|Адрес|Телефон|для |БИК|Номер|Всего)/.test(line)) current = null;
+    else if (current && extra++ < 4) current.details += ' ' + line.replace(/(KZ)?[\d*]{8,}\S*/g, '');
+  });
+  ops.forEach(function (o) {
+    o.details = o.details.replace(/Операция оплаты у коммерсанта/i, '').replace(/\s+/g, ' ').trim();
+  });
+  var change = ops.reduce(function (s, o) { return s + (o.out ? -o.amount : o.amount); }, 0);
+  // Список сортируется от новых к старым, как в выписке Kaspi.
+  return { ops: ops.sort(byDate), ok: expected === null ? null : Math.abs(expected - change) < 1 };
+}
+
+// Надпись под печатью в конце выписки иногда прилипает к названию магазина.
+function noStamp(s) { return String(s || '').replace(/\s*Место печати Банка.*$/i, '').trim(); }
+
+function parseStatement(lines) {
+  var halyk = parseHalyk(lines);
+  if (halyk.ops.length) return halyk;
+  var ops = [], balances = [];
+  var sumOf = function (sign, s) { return (sign === '-' ? -1 : 1) * Number(s.replace(/\s/g, '').replace(',', '.')); };
+  lines.forEach(function (line) {
+    var m = line.match(/^(\d\d)\.(\d\d)\.(\d\d)\s*([+-])\s*([\d\s]+,\d\d)[^А-Яа-яA-Za-z]*(Пополнение|Покупка|Перевод|Снятие|Разное|Зачисление)\s*(.*)$/);
+    if (m) {
+      var value = sumOf(m[4], m[5]);
+      ops.push({ date: '20' + m[3] + '-' + m[2] + '-' + m[1] + ' 00:00', amount: Math.abs(value), out: value < 0, kind: m[6], details: noStamp(m[7].replace(/^[^0-9A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі«"]+/, '')) });
+    }
+    var b = line.match(/^Доступно на \d\d\.\d\d\.\d\d\s*([+-])\s*([\d\s]+,\d\d)/);
+    if (b) balances.push(sumOf(b[1], b[2]));
+  });
+  // Сумма найденных операций должна совпасть с изменением остатка в шапке выписки.
+  var change = ops.reduce(function (s, o) { return s + (o.out ? -o.amount : o.amount); }, 0);
+  var ok = balances.length >= 2 ? Math.abs(balances[balances.length - 1] - balances[0] - change) < 1 : null;
+  return { ops: ops, ok: ok };
+}
+
+// Названия получателей похожи: есть общее слово.
+var related = function (a, b) { return (sameName(a).match(/[a-zа-яё0-9]{3,}/g) || []).some(function (w) { return sameName(b).indexOf(w) >= 0; }); };
+
+// Близкая, но не точная сумма не считается той же покупкой, если названия явно говорят о разном.
+function differs(o, r) {
+  if (!o.out || related(o.details, r.raw + ' ' + r.note)) return false;
+  if ((isBank(r) || isAuto(r)) && r.raw) return true;
+  var guessed = byName(o.details);
+  return r.type === 'expense' && !!guessed && guessed !== r.category;
+}
+
+// Что уже записано. Части одного перевода считаются одной операцией на полную сумму.
+function recordedOps() {
+  var list = [], groups = {};
+  rows.forEach(function (r) {
+    var source = String(r.source), mark = source.match(/^[a-z]+:([\d.]+):/);
+    if (source === 'check' || String(r.ref).indexOf('split') === 0) return;
+    if (mark) {
+      if (!groups[source]) list.push(groups[source] = { row: r, paid: Number(mark[1]), types: ['income', 'repay'] });
+      return;
+    }
+    list.push({ row: r, paid: fullOf(r) || Number(r.amount), types: [r.type] });
+  });
+  return list;
+}
+
+// Убирает то, что уже записано: то же направление, сумма отличается не больше чем на допуск, даты не больше чем на день.
+function newOps(ops) {
+  var used = {}, found = [];
+  var time = function (d) { return Date.parse(d.slice(0, 10)); };
+  var have = recordedOps();
+  // Сначала все точные совпадения, потом близкие: иначе близкая сумма может занять чужую запись.
+  [Math.min(0.99, S.dup), S.dup].forEach(function (slack) {
+    ops.forEach(function (o, n) {
+      if (found[n]) return;
+      var types = o.out ? ['expense', 'debt'] : ['income', 'repay', 'refund'];
+      for (var i = 0; i < have.length; i++) {
+        var h = have[i], gap = Math.abs(h.paid - o.amount);
+        if (used[i] || gap > slack || Math.abs(time(h.row.date) - time(o.date)) > 864e5) continue;
+        if (!h.types.some(function (t) { return types.indexOf(t) >= 0; }) || (gap >= 1 && differs(o, h.row))) continue;
+        used[i] = true;
+        found[n] = h;
+        return;
+      }
+    });
+  });
+  return {
+    fresh: ops.filter(function (o, n) { return !found[n]; }),
+    skipped: ops.map(function (o, n) { return found[n] && { op: o, row: found[n].row, gap: round(Math.abs(found[n].paid - o.amount)) }; }).filter(Boolean)
+  };
+}
+
+// Что записано в приложении, для сравнения с выпиской.
+function recorded(r) {
+  var mark = String(r.source).match(/^[a-z]+:([\d.]+):/);
+  if (mark) return stamp(r.date) + ' · ' + money(Number(mark[1])) + ' · перевод, разнесённый по долгам и поступлениям (' + r.person + r.note + ')';
+  var split = fullOf(r) > 0;
+  var name = r.type === 'debt' ? 'Долг: ' + r.person : r.type === 'repay' ? 'Вернули долг: ' + r.person : r.type === 'refund' ? 'Возврат покупки' : r.sub || r.category;
+  return stamp(r.date) + ' · ' + money(split ? fullOf(r) : r.amount) + ' · ' + name +
+    (r.note ? ' · ' + r.note : '') + (split ? ' (моя часть ' + money(r.amount) + ')' : '');
+}
+
+function openDebts() {
+  return rows.filter(function (r) { return r.type === 'debt'; }).map(function (d) {
+    return { id: d.id, person: d.person, date: d.date, left: round(d.amount - paidOn(d)) };
+  }).filter(function (d) { return d.left > 0; });
+}
+
+function choices(o, debts) {
+  if (o.out) return CATS.map(function (c) { return ['expense:' + c.name, c.name]; }).concat([['debt', 'Дал в долг (вернут)'], ['skip', 'Пропустить']]);
+  return [['income:От друзей', 'От друзей'], ['income:От родных', 'От родных'], ['income:Стипендия', 'Стипендия']]
+    .concat(debts.map(function (d) { return ['repay:' + d.id, 'Вернули долг: ' + d.person + ' (' + money(d.left) + ')']; }))
+    .concat(CATS.map(function (c) { return ['refund:' + c.name, 'Возврат покупки: ' + c.name]; }))
+    .concat([['skip', 'Пропустить']]);
+}
+
+var sameName = function (s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+function ruleFor(payee) {
+  var name = sameName(payee);
+  return name ? S.rules.filter(function (x) { return sameName(x.payee) === name; })[0] : undefined;
+}
+
+// Получатели из недавних выписок и записей: из них выбирают при создании правила.
+function recentPayees() {
+  var fromRows = rows.filter(function (r) { return r.type === 'expense' && (isBank(r) || r.source === 'applepay'); })
+    .reverse().sort(byDate).map(function (r) { return r.raw; });
+  return S.payees.concat(fromRows).filter(function (name, i, all) { return name && all.indexOf(name) === i; });
+}
+
+function rememberPayees(ops) {
+  var names = ops.filter(function (o) { return o.out && o.details; }).map(function (o) { return o.details.slice(0, 80); });
+  var list = names.concat(S.payees).filter(function (name, i, all) { return all.indexOf(name) === i; }).slice(0, 50);
+  if (list.join('\n') === S.payees.join('\n')) return;
+  S.payees = list;
+  call('settings', { json: JSON.stringify(S) }, function (saved) { store('settingsCache', saved); }, function () {});
+}
+
+// Категория по названию; пусто, если название ни о чём не говорит.
+function byName(details) {
+  if (/magnum|small|galmart|anvar|market|маркет/i.test(details)) return 'Супермаркеты';
+  if (/кафе|cafe|coffee|кофе|doner|донер|pizza|пицц|burger|food|popeyes|kfc|restaurant|столов|glovo|wolt/i.test(details)) return 'Кафе и рестораны';
+  if (/beeline|activ|tele2|altel|netflix|spotify|apple|onay|онай/i.test(details)) return 'Регулярное';
+  return '';
+}
+
+function guess(o, debts) {
+  var rule = o.out && ruleFor(o.details.slice(0, 80));
+  if (rule) return 'expense:' + rule.category;
+  // Пополнение с типом «Покупка» это возврат из магазина.
+  if (!o.out && o.kind === 'Покупка') return 'refund:' + (byName(o.details) || 'Остальное');
+  // Сначала смотрим, как тот же получатель был записан раньше.
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    if (o.details && r.note === o.details && r.type === (o.out ? 'expense' : 'income')) return r.type + ':' + r.category;
+  }
+  if (/сво[йи]|депозит/i.test(o.details)) return 'skip';
+  if (!o.out) {
+    if (/финансовый центр/i.test(o.details)) return 'income:Стипендия';
+    var same = debts.filter(function (d) { return d.left === o.amount; })[0];
+    return same ? 'repay:' + same.id : 'income:От друзей';
+  }
+  return 'expense:' + (byName(o.details) || 'Остальное');
+}
+
+function preview(result) {
+  if (!result.ops.length) return open('Выписка', [el('div', 'muted', 'Не нашлось ни одной операции. Нужна выписка Kaspi Gold или Halyk в PDF на русском.')], 'Понятно', function () { $('dlg').close(); });
+  rememberPayees(result.ops);
+  var split = newOps(result.ops), fresh = split.fresh, debts = openDebts();
+  // Операции, которые попадут в запись: новые и те пропущенные, что решили записать.
+  var chosen = [];
+  var note = 'Найдено операций: ' + result.ops.length + ', новых: ' + fresh.length + '.';
+  var near = split.skipped.filter(function (p) { return p.gap >= 1; }).length;
+  if (near) note += ' Среди пропущенных с неточной суммой: ' + near + ', проверь их.';
+  if (result.ok === false) note += ' Внимание: сумма не сходится с остатком в выписке, что-то прочиталось неверно.';
+  if (result.ok === null) note += ' Сверить сумму с остатком не получилось.';
+  if (fresh.length && rows.some(function (r) { return r.source === 'check' && r.date >= result.ops[result.ops.length - 1].date; })) note += ' Здесь есть записи «Не записано»: после загрузки удали те, что теперь нашлись.';
+  var fields = [el('div', 'muted', note)];
+  var last = lastCheck(), checked = last < 0 ? '' : rows[last].date.slice(0, 10);
+  // Выбор «куда записать», деление на общак и «до или после сверки» для одной операции.
+  function editor(o, into) {
+    var s = el('select'); s.setAttribute('aria-label', 'Куда записать: ' + o.details);
+    choices(o, debts).forEach(function (c) { var x = el('option', '', c[1]); x.value = c[0]; s.appendChild(x); });
+    s.value = guess(o, debts);
+    if (!s.value) s.selectedIndex = 0;
+    into(s);
+    var item = { o: o, s: s };
+    if (o.date.slice(0, 10) === checked) {
+      var when = el('select'); when.setAttribute('aria-label', 'До или после сверки: ' + o.details);
+      [['', 'День сверки: было до неё'], ['after', 'День сверки: было после неё']].forEach(function (c) { var x = el('option', '', c[1]); x.value = c[0]; when.appendChild(x); });
+      into(when);
+      item.when = when;
+    }
+    if (o.out) {
+      var toggle = el('button', '', 'Разделить на общак'); toggle.type = 'button'; toggle.style.marginBottom = '10px';
+      var box = splitBox(function () { return o.amount; }); box.hidden = true;
+      // Свои переменные на каждую операцию.
+      var sync = function () {
+        var spend = s.value.indexOf('expense:') === 0;
+        toggle.hidden = !spend;
+        if (!spend) box.hidden = true;
+      };
+      toggle.onclick = function () { box.hidden = !box.hidden; };
+      s.onchange = sync;
+      sync();
+      s.splitBox = box;
+      into(toggle);
+      into(box);
+    } else {
+      var hint = el('div', 'muted'); hint.style.marginBottom = '10px';
+      var tell = function () {
+        var parts = s.value.split(':'), text = '';
+        if (parts[0] === 'repay') {
+          var copy = debts.map(function (d) { return Object.assign({}, d); });
+          var a = allocate(copy, parts[1], o.amount);
+          if (a.parts.length > 1 || a.rest) text = allocationText(a);
+        }
+        hint.textContent = text;
+        hint.hidden = !text;
+      };
+      s.onchange = tell;
+      tell();
+      into(hint);
+    }
+    return item;
+  }
+  var line = function (o) { return stamp(o.date) + ' · ' + (o.out ? '−' : '+') + money(o.amount) + ' · ' + o.details; };
+  fresh.forEach(function (o) {
+    var rule = o.out && ruleFor(o.details.slice(0, 80));
+    fields.push(el('div', 'op', line(o) + (rule && rule.note ? ' → ' + rule.note : '')));
+    chosen.push(editor(o, function (node) { fields.push(node); }));
+  });
+  if (split.skipped.length) {
+    var hidden = el('div'); hidden.hidden = true;
+    var show_ = el('button', '', 'Пропущенные (' + split.skipped.length + ') ▾'); show_.type = 'button'; show_.style.cssText = 'display: block; margin: 6px 0 10px';
+    show_.onclick = function () {
+      hidden.hidden = !hidden.hidden;
+      show_.textContent = 'Пропущенные (' + split.skipped.length + ') ' + (hidden.hidden ? '▾' : '▴');
+    };
+    split.skipped.forEach(function (p) {
+      var card = el('div', 'skipped');
+      if (p.gap >= 1) card.appendChild(el('div', '', '⚠ Суммы отличаются на ' + money(p.gap)));
+      var mine = el('div', '', 'В приложении: ' + recorded(p.row));
+      mine.style.marginBottom = '1.2em';
+      card.appendChild(mine);
+      card.appendChild(el('div', 'op', 'В PDF: ' + line(p.op)));
+      var force = el('button', '', 'Всё равно записать'); force.type = 'button'; force.style.margin = '6px 0';
+      var body = el('div'); body.hidden = true;
+      var item = editor(p.op, function (node) { body.appendChild(node); });
+      force.onclick = function () {
+        body.hidden = !body.hidden;
+        force.textContent = body.hidden ? 'Всё равно записать' : 'Не записывать';
+        if (body.hidden) chosen.splice(chosen.indexOf(item), 1);
+        else chosen.push(item);
+        document.querySelector('#form .main').textContent = chosen.length ? 'Записать' : 'Понятно';
+      };
+      card.appendChild(force);
+      card.appendChild(body);
+      hidden.appendChild(card);
+    });
+    fields.push(show_, hidden);
+  }
+  var seen = null;
+  open('Выписка банка', fields, fresh.length ? 'Записать' : 'Понятно', function () {
+    var list = [], spread = [];
+    var left = debts.map(function (d) { return Object.assign({}, d); });
+    for (var i = 0; i < chosen.length; i++) {
+      var o = chosen[i].o, parts = chosen[i].s.value.split(':'), type = parts[0];
+      if (type === 'skip') continue;
+      var source = chosen[i].when && chosen[i].when.value ? 'bankafter' : 'bank';
+      if (type === 'repay') {
+        var a = allocate(left, parts[1], o.amount);
+        if (a.parts.length > 1 || a.rest) spread.push(money(o.amount) + ' от ' + a.person + ': ' + allocationText(a));
+        list = list.concat(allocationRecords(a, o.amount, source, formId + '.' + i, { date: o.date }));
+        continue;
+      }
+      var rec = { type: type, amount: o.amount, date: o.date, note: o.details, source: source };
+      if (type === 'debt') rec.person = o.details || o.kind;
+      else rec.category = parts[1];
+      list.push(rec);
+      var box = chosen[i].s.splitBox;
+      var shares = type === 'expense' && box ? box.read(o.amount) : null;
+      if (typeof shares === 'string') return o.details + ': ' + shares;
+      if (shares) {
+        rec.amount = shares.mine;
+        var group = formId + '.' + i;
+        rec.ref = 'full:' + o.amount + ':' + group;
+        shares.debts.forEach(function (d) { list.push({ type: 'debt', amount: d.amount, person: d.person, date: o.date, ref: 'split:' + group, source: source }); });
+      }
+    }
+    if (!list.length) return $('dlg').close();
+    var summary = spread.join('. ');
+    if (summary && seen !== summary) { seen = summary; return summary + '. Нажми ещё раз.'; }
+    list.reverse();
+    save(list.map(addOp));
+  });
+}
+
+$('pdf').onchange = function () {
+  var file = this.files[0];
+  this.value = '';
+  if (!file) return;
+  open('Выписка банка', [el('div', 'muted', 'Читаю файл…')], 'Подождать', function () {});
+  pdfLines(file).then(function (lines) { preview(parseStatement(lines)); }, function (err) {
+    $('msg').textContent = 'Не получилось прочитать: ' + err.message;
+  });
+};
+
+if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+applySettings();
+load();
+</script>
+</body>
+</html>
