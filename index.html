@@ -32,6 +32,13 @@
   .months button:disabled { opacity: .3; }
   #compare, #daily { margin-bottom: 10px; }
   #compare:empty { display: none; }
+  #recent { display: flex; gap: 8px; margin-bottom: 12px; }
+  #recent button { flex: 1; font-size: 14px; color: var(--muted); }
+  #recent b { display: block; font-size: 18px; color: var(--text, inherit); }
+  #recent[hidden], #month-open[hidden] { display: none; }
+  #month-open { display: block; min-height: 44px; margin: 8px auto 0; }
+  #period:empty { display: none; }
+  #owe-card[hidden] { display: none; }
   .chart { display: flex; align-items: center; gap: 16px; }
   #donut { flex: none; width: 92px; height: 92px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 57%, #000 58%); mask: radial-gradient(circle, transparent 57%, #000 58%); }
   #legend { flex: 1; list-style: none; font-size: 14px; }
@@ -115,13 +122,16 @@
     <div class="muted" id="earned"></div>
     <div class="muted" id="compare"></div>
     <div class="muted" id="daily"></div>
+    <div id="recent"><button id="today-sum"></button><button id="week-sum"></button></div>
     <div class="chart">
       <div id="donut" aria-hidden="true"></div>
       <ul id="legend"></ul>
     </div>
+    <button id="month-open" class="link">Итоги месяца ›</button>
   </section>
   <div class="grid" id="cats"></div>
   <button id="debt-card" class="row"></button>
+  <button id="owe-card" class="row" hidden></button>
   <h2>Последние траты <button id="history-open" class="link">Все ›</button></h2>
   <div id="list"></div>
 </div>
@@ -134,14 +144,16 @@
 </div>
 <div id="tab-debts" hidden>
   <button id="debts-back" class="link">‹ Назад</button>
-  <h1>Мне должны</h1>
+  <h1>Долги</h1>
   <button id="lend" class="wide">+ Дать в долг</button>
+  <button id="borrow" class="wide soft">+ Взял в долг</button>
   <div id="debts"></div>
 </div>
 <div id="tab-history" hidden>
   <h1>История</h1>
   <input id="search" type="search" placeholder="Поиск: магазин, имя, сумма, дата" aria-label="Поиск по операциям">
   <div class="chips" id="kinds"></div>
+  <div class="chips" id="period"></div>
   <div id="history"></div>
 </div>
 <div id="tab-bank" hidden>
@@ -697,10 +709,12 @@ var newGroup = function () { return Date.now().toString(36) + Math.random().toSt
 
 var isBank = function (r) { return String(r.source).indexOf('bank') === 0; };
 // Записи, сделанные командой iPhone.
-var isAuto = function (r) { return !/^(app|bank|check)/.test(String(r.source)); };
+var isAuto = function (r) { return !/^(app|bank|check|offset)/.test(String(r.source)); };
 var round = function (n) { return Math.round(n * 100) / 100; };
 var byId = function (id) { return rows.filter(function (r) { return r.id === id; })[0]; };
-var paidOn = function (d) { return sum(rows.filter(function (r) { return r.type === 'repay' && r.ref === d.id; })); };
+var paidOn = function (d) { return sum(rows.filter(function (r) { return (r.type === 'repay' || r.type === 'payback') && r.ref === d.id; })); };
+// Мой долг за покупку, которую оплатил друг: привязан к самой трате.
+var owesFor = function (id) { return rows.filter(function (r) { return r.type === 'owe' && r.ref === 'for:' + id; }); };
 
 // Долги одной разделённой покупки. Старые долги без привязки берутся, только если в тот день был один общак.
 function linkedDebts(row) {
@@ -842,6 +856,12 @@ function expense(cat, row) {
     share.appendChild(fold);
     share.appendChild(box);
     share.read = function (total) { return box.hidden ? null : box.read(total); };
+    if (row && !owesFor(row.id).length) {
+      var whole = el('button', '', 'Всё это за друга'); whole.type = 'button';
+      whole.style.cssText = 'display: block; margin-bottom: 10px';
+      whole.onclick = function () { forFriend(row); };
+      share.appendChild(whole);
+    }
   } else {
     share = el('div');
     var about = el('div', 'muted');
@@ -895,9 +915,15 @@ function expense(cat, row) {
         });
       }
       var moved = [];
+      var borrowed = row ? owesFor(row.id) : [];
+      if (borrowed.length) {
+        var delta = amount - Number(row.amount), owe = borrowed[0], next = round(Number(owe.amount) + delta);
+        if (next < paidOn(owe) || !(next > 0)) return 'Долг за эту покупку не может быть меньше уже отданного';
+        if (delta || date) moved.push(updateOp(Object.assign({ id: owe.id, amount: next }, date ? { date: date } : {})));
+      }
       if (full) {
         if (amount !== Number(row.amount)) data.ref = 'full:' + round(full + amount - row.amount) + ':' + groupOf(row);
-        if (date) moved = linkedDebts(row).map(function (d) { return updateOp({ id: d.id, date: date }); });
+        if (date) moved = moved.concat(linkedDebts(row).map(function (d) { return updateOp({ id: d.id, date: date }); }));
       }
       save([row ? updateOp(data) : addOp(data)].concat(debts, moved));
     },
@@ -905,8 +931,26 @@ function expense(cat, row) {
       var linked = full ? linkedDebts(row) : [];
       var paid = linked.filter(function (d) { return paidOn(d) > 0; });
       if (paid.length) return $('msg').textContent = paid.map(function (d) { return d.person + ' уже вернул ' + money(paidOn(d)); }).join(', ') + '. Сначала удали возврат в истории операций.';
-      save([removeOp(row)].concat(linked.map(removeOp)));
+      var borrowed = owesFor(row.id);
+      if (borrowed.some(function (d) { return paidOn(d) > 0; })) return $('msg').textContent = 'Долг за эту покупку уже частично отдан. Сначала удали выплату в истории операций.';
+      save([removeOp(row)].concat(linked.map(removeOp), borrowed.map(removeOp)));
     });
+}
+
+// Покупка целиком за друга: это не моя трата, а его долг. Запись остаётся на своём месте, чтобы сверка не сбилась.
+function forFriend(row) {
+  var person = input('person', 'Кто вернёт');
+  var friends = el('div', 'chips');
+  FRIENDS.forEach(function (name) {
+    var b = el('button', '', name); b.type = 'button';
+    b.onclick = function () { person.value = name; };
+    friends.appendChild(b);
+  });
+  open('За друга: ' + money(row.amount), [person, friends, el('div', 'muted', 'Покупка перестанет быть твоей тратой и станет долгом друга.')], 'Записать', function (v) {
+    if (!v.person) return 'Напиши, за кого';
+    var at = rows.map(function (r) { return r.id; }).indexOf(row.id);
+    save([removeOp(row), addOp({ type: 'debt', amount: row.amount, person: v.person, date: row.date, comment: row.comment || row.raw, source: String(row.source).split(':')[0], at: at })]);
+  });
 }
 
 $('lend').onclick = lendDialog;
@@ -1078,38 +1122,310 @@ function renderDaily() {
   box.textContent = 'Можно тратить ' + money(Math.max(0, Math.floor(balance / days))) + ' в день до стипендии (дней: ' + days + ')';
 }
 
-var openPeople = {};
-// Долги собраны по людям; нажатие раскрывает каждый долг отдельно.
-function renderDebts() {
-  var people = {}, order = [];
-  openDebts().forEach(function (d) {
-    var key = String(d.person).trim().toLowerCase();
-    if (!people[key]) { people[key] = { name: d.person, total: 0, list: [] }; order.push(key); }
-    people[key].total += d.left;
-    people[key].list.push(d);
-  });
-  $('debts').textContent = '';
-  var owed = order.reduce(function (s, k) { return s + people[k].total; }, 0);
-  $('debt-card').textContent = '';
-  var label = el('span', '', 'Мне должны');
-  label.appendChild(el('small', '', order.length ? order.map(function (k) { return people[k].name; }).join(', ') : 'никто не должен'));
-  $('debt-card').appendChild(label);
-  $('debt-card').appendChild(el('b', '', money(owed) + ' ›'));
-  order.forEach(function (key) {
-    var p = people[key];
-    $('debts').appendChild(rowButton(p.name, 'долгов: ' + p.list.length + (openPeople[key] ? ' ▴' : ' ▾'), money(p.total), '', function () {
-      openPeople[key] = !openPeople[key];
-      renderDebts();
-    }));
-    if (!openPeople[key]) return;
-    p.list.slice().sort(byDate).forEach(function (d) {
-      var about = debtAbout(d.id);
-      $('debts').appendChild(rowButton(stamp(d.date), (about ? '💬 ' + about + '\n' : '') + 'нажми, чтобы отметить возврат', money(d.left), 'inner', function () { repay(d, d.left); }));
-    });
-  });
-  if (!order.length) $('debts').appendChild(el('div', 'muted', 'Никто не должен'));
+// ---------- Сегодня, неделя и итоги месяца ----------
+// Траты с указанного дня по сегодня; возврат покупки вычитается.
+function spentSince(from) {
+  return rows.reduce(function (s, r) {
+    var date = r.date.slice(0, 10);
+    if (date < from || date > day()) return s;
+    return r.type === 'expense' ? s + Number(r.amount) : r.type === 'refund' ? s - Number(r.amount) : s;
+  }, 0);
 }
 
+function weekStart() {
+  var d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function renderRecent() {
+  $('recent').hidden = viewMonth !== day().slice(0, 7);
+  [['today-sum', 'Сегодня', day()], ['week-sum', 'Неделя', weekStart()]].forEach(function (x) {
+    var b = $(x[0]);
+    b.textContent = x[1];
+    b.appendChild(el('b', '', money(spentSince(x[2]))));
+    b.onclick = function () {
+      historyFrom = x[2]; historyKind = 'expense'; historyShown = 100;
+      $('search').value = '';
+      renderHistory(); go('history');
+    };
+  });
+}
+
+function monthSummary() {
+  var current = viewMonth === day().slice(0, 7);
+  var prev = shiftMonth(viewMonth, -1);
+  var spent = spentIn(viewMonth), total = sum(spent);
+  var before = spentIn(prev, current ? new Date().getDate() : 0);
+  var bought = rows.filter(function (r) { return r.type === 'expense' && r.date.slice(0, 7) === viewMonth; });
+  var parts = [];
+  var line = function (title, sub, amount) {
+    var row = el('div', 'row');
+    var left = el('span', '', title);
+    if (sub) left.appendChild(el('small', '', sub));
+    row.appendChild(left);
+    row.appendChild(el('b', '', amount));
+    parts.push(row);
+  };
+  var head = function (text) { var h = el('div', 'muted', text); h.style.margin = '4px 0 8px'; parts.push(h); };
+
+  // Учёт мог начаться не с первого числа: среднее считается с первой записи.
+  var first = rows.reduce(function (min, r) { var d = r.date.slice(0, 10); return !min || d < min ? d : min; }, '');
+  var start = first.slice(0, 7) === viewMonth ? Number(first.slice(8, 10)) : 1;
+  var end = current ? new Date().getDate() : new Date(Number(viewMonth.slice(0, 4)), Number(viewMonth.slice(5, 7)), 0).getDate();
+  var earned = sum(rows.filter(function (r) { return r.type === 'income' && r.date.slice(0, 7) === viewMonth; }));
+  line('Потрачено', $('compare').textContent, money(total));
+  line('В среднем в день', start > 1 ? 'с ' + start + ' числа' : '', money(total / Math.max(1, end - start + 1)));
+  if (earned) line('Доходы', '', '+' + money(earned));
+  if (before.length && first > prev + '-01') head('Прошлый месяц записан не с начала, поэтому сравнение неполное.');
+
+  head('По категориям');
+  ALL.map(function (c) {
+    var of = function (list) { return sum(list.filter(function (r) { return r.category === c.name; })); };
+    return { c: c, now: of(spent), was: of(before) };
+  }).filter(function (x) { return x.now || x.was; })
+    .sort(function (a, b) { return b.now - a.now; })
+    .forEach(function (x) {
+      var diff = Math.round(x.now - x.was);
+      var note = before.length && diff ? (diff > 0 ? 'на ' + money(diff) + ' больше' : 'на ' + money(-diff) + ' меньше') : '';
+      line(x.c.icon + ' ' + x.c.name, note, money(x.now));
+    });
+
+  var big = bought.slice().sort(function (a, b) { return b.amount - a.amount; })[0];
+  if (big) {
+    head('Самая большая трата');
+    line(big.note || big.sub || big.category, stamp(big.date), money(big.amount));
+  }
+  var places = {};
+  bought.forEach(function (r) {
+    var name = sameName(r.note);
+    if (!name) return;
+    var p = places[name] || (places[name] = { title: r.note, count: 0, total: 0 });
+    p.count++; p.total += Number(r.amount);
+  });
+  var usual = Object.keys(places).map(function (k) { return places[k]; }).sort(function (a, b) { return b.count - a.count; })[0];
+  if (usual && usual.count > 1) {
+    head('Чаще всего');
+    line(usual.title, 'раз: ' + usual.count, money(usual.total));
+  }
+  var tail = el('div'); tail.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
+  parts.push(tail);
+  var name = new Date(viewMonth + '-01T00:00').toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  open('Итоги: ' + name.replace(' г.', ''), parts, null);
+  $('dlg').className = 'sheet';
+}
+$('month-open').onclick = monthSummary;
+// ---------- Долги в обе стороны ----------
+var openPeople = {};
+// Общий счёт с каждым: theirs — должны мне, mine — должен я.
+function accounts(debts, owes) {
+  var people = {}, order = [];
+  var add = function (side) {
+    return function (d) {
+      var key = sameName(d.person);
+      if (!people[key]) { people[key] = { key: key, name: d.person, theirs: [], mine: [] }; order.push(key); }
+      people[key][side].push(d);
+    };
+  };
+  debts.filter(function (d) { return d.left > 0; }).forEach(add('theirs'));
+  owes.filter(function (d) { return d.left > 0; }).forEach(add('mine'));
+  var total = function (list) { return round(list.reduce(function (s, d) { return s + d.left; }, 0)); };
+  return order.map(function (key) {
+    var p = people[key];
+    p.get = total(p.theirs); p.give = total(p.mine); p.net = round(p.give - p.get);
+    return p;
+  });
+}
+var accountOf = function (key, debts, owes) { return accounts(debts, owes).filter(function (p) { return p.key === key; })[0]; };
+
+// Гасит долги начиная со старых; возвращает записи и то, что осталось сверх долгов.
+function consume(list, amount, type) {
+  var records = [], rest = round(amount);
+  list.slice().sort(byDate).reverse().forEach(function (d) {
+    var take = round(Math.min(d.left, rest));
+    if (take <= 0) return;
+    d.left = round(d.left - take);
+    rest = round(rest - take);
+    records.push({ type: type, amount: take, ref: d.id, person: d.person });
+  });
+  return { records: records, rest: rest };
+}
+
+// Расчёт: сначала встречные долги гасят друг друга без денег, потом идёт переданная сумма.
+function settle(p, paid, source, tag, extra) {
+  var list = [], offset = round(Math.min(p.give, p.get));
+  if (offset > 0) {
+    list = consume(p.theirs, offset, 'repay').records.concat(consume(p.mine, offset, 'payback').records);
+    list.forEach(function (r) { r.source = 'offset-' + tag; });
+  }
+  if (paid > 0) {
+    var money_ = p.net > 0 ? consume(p.mine, paid, 'payback') : consume(p.theirs, paid, 'repay');
+    var records = money_.records;
+    // Отдали больше долга: лишнее это поступление (когда платят мне).
+    if (money_.rest && p.net <= 0) records.push({ type: 'income', amount: money_.rest, category: 'От друзей', note: p.name });
+    var mark = records.length > 1 || records.some(function (r) { return r.type === 'income'; }) ? source + ':' + paid + ':' + tag : source;
+    records.forEach(function (r) { r.source = mark; });
+    list = list.concat(records);
+  }
+  list.forEach(function (r) { Object.assign(r, extra || {}); });
+  return list;
+}
+
+var netText = function (p) { return p.net > 0 ? 'отдать ' + money(p.net) : p.net < 0 ? 'вернут ' + money(-p.net) : 'взаимно, 0 ₸'; };
+
+function settleDialog(key) {
+  var p = accountOf(key, openDebts(), openOwes());
+  if (!p) return;
+  var due = Math.abs(p.net);
+  var about = el('div', 'muted', 'Ты должен ' + money(p.give) + ', тебе должны ' + money(p.get) + '. ' + (p.net > 0 ? 'Отдать остаётся ' + money(due) : p.net < 0 ? 'Тебе вернут ' + money(due) : 'Долги равны и закроют друг друга') + '.');
+  about.style.marginBottom = '10px';
+  var fields = [about];
+  if (due) fields.push(input('amount', p.net > 0 ? 'Сколько отдаёшь, ₸' : 'Сколько вернули, ₸', due, 'text', 'big'));
+  open('Расчёт: ' + p.name, fields, due ? (p.net > 0 ? 'Отдал' : 'Вернули') : 'Зачесть', function (v) {
+    var paid = due ? num(v.amount) : 0;
+    if (due && !(paid > 0)) return 'Введи сумму';
+    if (p.net > 0 && paid > due) return 'Не больше ' + money(due);
+    save(settle(accountOf(key, openDebts(), openOwes()), paid, 'app', formId).map(addOp));
+  });
+}
+
+function renderDebts() {
+  var list = accounts(openDebts(), openOwes());
+  var names = function (l) { return l.map(function (p) { return p.name; }).join(', '); };
+  var get = list.filter(function (p) { return p.net < 0; }), give = list.filter(function (p) { return p.net > 0; });
+  var total = function (l) { return l.reduce(function (s, p) { return s + Math.abs(p.net); }, 0); };
+  var card = function (node, title, who, amount) {
+    node.textContent = '';
+    var label = el('span', '', title);
+    label.appendChild(el('small', '', who));
+    node.appendChild(label);
+    node.appendChild(el('b', '', money(amount) + ' ›'));
+  };
+  card($('debt-card'), 'Мне должны', names(get) || 'никто не должен', total(get));
+  card($('owe-card'), 'Я должен', names(give), total(give));
+  $('owe-card').hidden = !give.length;
+
+  $('debts').textContent = '';
+  list.forEach(function (p) {
+    var sides = [p.give ? 'ты должен ' + money(p.give) : '', p.get ? 'тебе должны ' + money(p.get) : ''].filter(Boolean).join(' · ');
+    $('debts').appendChild(rowButton(p.name, sides + (openPeople[p.key] ? ' ▴' : ' ▾'), netText(p), '', function () {
+      openPeople[p.key] = !openPeople[p.key];
+      renderDebts();
+    }));
+    if (!openPeople[p.key]) return;
+    var go_ = el('button', 'wide soft', p.give && p.get ? 'Рассчитаться (с зачётом)' : p.give ? 'Отдал всё или часть' : 'Вернули всё или часть'); go_.type = 'button';
+    go_.onclick = function () { settleDialog(p.key); };
+    $('debts').appendChild(go_);
+    p.mine.slice().sort(byDate).forEach(function (d) {
+      var about = debtAbout(d.id);
+      $('debts').appendChild(rowButton('Ты должен · ' + stamp(d.date), (about ? '💬 ' + about + '\n' : '') + 'нажми, чтобы отметить или изменить', money(d.left), 'inner', function () { oweEdit(byId(d.id)); }));
+    });
+    p.theirs.slice().sort(byDate).forEach(function (d) {
+      var about = debtAbout(d.id);
+      $('debts').appendChild(rowButton('Тебе должны · ' + stamp(d.date), (about ? '💬 ' + about + '\n' : '') + 'нажми, чтобы отметить возврат', money(d.left), 'inner', function () { repay(d, d.left); }));
+    });
+  });
+  if (!list.length) $('debts').appendChild(el('div', 'muted', 'Долгов нет'));
+}
+
+function openOwes() {
+  return rows.filter(function (r) { return r.type === 'owe'; }).map(function (d) {
+    return { id: d.id, person: d.person, date: d.date, left: round(d.amount - paidOn(d)) };
+  }).filter(function (d) { return d.left > 0; });
+}
+
+// Взять в долг: друг оплатил мою покупку (это трата) или дал денег (это не трата).
+function oweDialog() {
+  if (!demo && !(S.server >= 2)) return open('Нужно обновление', [el('div', 'muted', 'Замени в Apps Script файл Код.gs, разверни новую версию и открой приложение заново.')], 'Понятно', function () { $('dlg').close(); });
+  var forMe = true;
+  var person = input('person', 'У кого');
+  var friends = el('div', 'chips');
+  FRIENDS.forEach(function (name) {
+    var b = el('button', '', name); b.type = 'button';
+    b.onclick = function () { person.value = name; };
+    friends.appendChild(b);
+  });
+  var select = el('select'); select.name = 'category'; select.setAttribute('aria-label', 'Категория');
+  CATS.forEach(function (c) { var o = el('option', '', c.name); o.value = c.name; select.appendChild(o); });
+  var kinds = el('div', 'chips');
+  [['Заплатил за меня', true], ['Дал мне деньги', false]].forEach(function (x) {
+    var b = el('button', '', x[0]); b.type = 'button';
+    b.setAttribute('aria-pressed', String(x[1] === forMe));
+    b.onclick = function () {
+      forMe = x[1]; select.hidden = !forMe;
+      Array.prototype.forEach.call(kinds.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+    };
+    kinds.appendChild(b);
+  });
+  open('Взял в долг', [input('amount', 'Сумма, ₸', '', 'text', 'big'), kinds, select, person, friends, input('comment', 'За что (необязательно)'), dateField()], 'Записать', function (v) {
+    var amount = num(v.amount);
+    if (!(amount > 0)) return 'Введи сумму';
+    if (!v.person) return 'Напиши, у кого';
+    if (badDate(v.date)) return 'Проверь дату';
+    var date = pickDate(v.date);
+    var owe = { type: 'owe', amount: amount, person: v.person, comment: v.comment, date: date, source: 'app' };
+    var ops = [];
+    if (forMe) {
+      owe.ref = 'for:' + formId;
+      ops.push(addOp({ id: formId, type: 'expense', amount: amount, category: v.category, comment: v.comment, date: date, source: 'app' }));
+    }
+    ops.push(addOp(owe));
+    save(ops);
+  });
+}
+$('borrow').onclick = oweDialog;
+$('owe-card').onclick = function () { go('debts'); };
+
+function oweEdit(r) {
+  var linked = String(r.ref).indexOf('for:') === 0;
+  var left = round(r.amount - paidOn(r));
+  var pay = input('pay', 'Сколько отдаёшь сейчас, ₸ (необязательно)', '', 'text');
+  var amountInput = input('amount', 'Сумма долга, ₸', r.amount, 'text', 'big');
+  amountInput.readOnly = linked;
+  var fields = [amountInput, el('div', 'muted', linked ? 'Друг оплатил твою покупку: сумму меняй в самой трате.' : 'Друг дал тебе деньги.')];
+  if (left > 0) fields.push(pay);
+  fields.push(input('person', 'Кому', r.person), input('comment', 'За что', r.comment), dateField(r));
+  var sure = false;
+  open('Я должен: осталось ' + money(left), fields, 'Сохранить', function (v) {
+    var amount = num(v.amount), paid = v.pay ? num(v.pay) : 0;
+    if (!v.person) return 'Напиши, кому';
+    if (!(amount > 0) || amount < paidOn(r)) return 'Сумма не меньше отданного: ' + money(paidOn(r));
+    if (v.pay && !(paid > 0 && paid <= left)) return 'Отдать можно не больше ' + money(left);
+    if (badDate(v.date)) return 'Проверь дату';
+    var data = { id: r.id, amount: amount, person: v.person, comment: v.comment };
+    var date = pickDate(v.date, r);
+    if (date) data.date = date;
+    var ops = [updateOp(data)];
+    if (paid) ops.push(addOp({ type: 'payback', amount: paid, ref: r.id, person: v.person, source: 'app' }));
+    save(ops);
+  }, function () {
+    if (paidOn(r)) return $('msg').textContent = 'Долг уже частично отдан. Сначала удали выплату в истории операций.';
+    var bought = linked ? byId(r.ref.slice(4)) : null;
+    if (bought && !sure) { sure = true; return $('msg').textContent = 'Вместе с долгом удалится и сама трата ' + money(bought.amount) + '. Нажми «Точно удалить?» ещё раз.'; }
+    save([removeOp(r)].concat(bought ? [removeOp(bought)] : []));
+  });
+}
+
+// Выплата моего долга или запись о зачёте.
+function paybackEdit(r) {
+  if (/^offset/.test(r.source)) return offsetInfo(r);
+  open('Отдал долг: ' + r.person, [input('amount', 'Сумма, ₸', r.amount, 'text', 'big'), dateField(r)], 'Сохранить', function (v) {
+    var amount = num(v.amount);
+    var debt = byId(r.ref);
+    if (!(amount > 0) || (debt && amount > round(debt.amount - paidOn(debt) + Number(r.amount)))) return 'Сумма не больше долга';
+    if (badDate(v.date)) return 'Проверь дату';
+    var data = { id: r.id, amount: amount }, date = pickDate(v.date, r);
+    if (date) data.date = date;
+    save([updateOp(data)]);
+  }, function () { save([removeOp(r)]); });
+}
+
+// Зачёт отменяется целиком: обе стороны одной операции.
+function offsetInfo(r) {
+  var group = rows.filter(function (x) { return x.source === r.source; });
+  open('Зачёт: ' + r.person, [el('div', 'muted', 'Встречные долги закрыли друг друга на ' + money(sum(group) / 2) + ' без денег. Удаление отменит весь зачёт.')], 'Понятно',
+    function () { $('dlg').close(); },
+    function () { save(group.map(removeOp)); });
+}
 // Комментарий показывается отдельной строкой.
 function remark(r) { return r.comment ? '\n💬 ' + r.comment : ''; }
 
@@ -1118,6 +1434,7 @@ function debtAbout(id) {
   var debt = rows.filter(function (r) { return r.id === id; })[0];
   if (debt.comment) return debt.comment;
   var ref = String(debt.ref);
+  if (ref.indexOf('for:') === 0) { var buy = byId(ref.slice(4)); return buy ? buy.comment || buy.note || buy.category : ''; }
   if (ref.indexOf('split') !== 0) return '';
   var bought = rows.filter(function (r) {
     if (r.type !== 'expense' || !fullOf(r)) return false;
@@ -1139,23 +1456,25 @@ function renderList() {
 
 // Одна покупка записана и iPhone, и вручную.
 function doubled(r) {
-  if (!isAuto(r) && r.source !== 'app') return false;
+  if ((!isAuto(r) && r.source !== 'app') || owesFor(r.id).length) return false;
   return rows.some(function (x) {
     return x.type === 'expense' && (isAuto(r) ? x.source === 'app' : isAuto(x)) && x.date.slice(0, 10) === r.date.slice(0, 10) && Math.abs((fullOf(x) || x.amount) - (fullOf(r) || r.amount)) <= S.dup;
   });
 }
 
 // ---------- История: все операции, включая возвраты долгов и сверки ----------
-var historyKind = 'all', historyShown = 100;
+var historyKind = 'all', historyShown = 100, historyFrom = '';
 var KINDS = { all: 'Все', expense: 'Траты', income: 'Доходы', debt: 'Долги', check: 'Сверки' };
-var GROUP = { expense: 'expense', refund: 'expense', income: 'income', debt: 'debt', repay: 'debt', check: 'check' };
+var GROUP = { expense: 'expense', refund: 'expense', income: 'income', debt: 'debt', repay: 'debt', owe: 'debt', payback: 'debt', check: 'check' };
 
 function openRecord(r) {
   if (r.type === 'expense') return expense(r.category, r);
   if (r.type === 'income') return income(r);
   if (r.type === 'refund') return refund(r);
   if (r.type === 'debt') return debtEdit(r);
-  if (r.type === 'repay') return repayEdit(r);
+  if (r.type === 'repay') return /^offset/.test(r.source) ? offsetInfo(r) : repayEdit(r);
+  if (r.type === 'owe') return oweEdit(r);
+  if (r.type === 'payback') return paybackEdit(r);
   checkInfo(r);
 }
 
@@ -1167,15 +1486,24 @@ function renderHistory() {
     b.onclick = function () { historyKind = k; historyShown = 100; renderHistory(); };
     $('kinds').appendChild(b);
   });
+  $('period').textContent = '';
+  if (historyFrom) {
+    var chip = el('button', '', (historyFrom === day() ? 'Сегодня' : 'Эта неделя') + ' ✕'); chip.type = 'button';
+    chip.setAttribute('aria-pressed', 'true');
+    chip.onclick = function () { historyFrom = ''; renderHistory(); };
+    $('period').appendChild(chip);
+  }
   var query = $('search').value.trim().toLowerCase();
   var list = rows.filter(function (r) {
     if (historyKind !== 'all' && GROUP[r.type] !== historyKind) return false;
+    if (historyFrom && r.date.slice(0, 10) < historyFrom) return false;
     return !query || [r.note, r.raw, r.comment, r.sub, r.category, r.person, String(r.amount), stamp(r.date)].join(' ').toLowerCase().indexOf(query) >= 0;
   }).reverse().sort(byDate);
   $('history').textContent = '';
   list.slice(0, historyShown).forEach(function (r) {
-    var title = { expense: r.sub || r.category, refund: 'Возврат покупки', income: r.category, debt: 'Дал в долг: ' + r.person, repay: 'Вернули долг: ' + r.person, check: 'Сверка остатка' }[r.type];
-    var sign = { expense: '−', debt: '−', income: '+', repay: '+', refund: '+' }[r.type] || '';
+    var title = { expense: r.sub || r.category, refund: 'Возврат покупки', income: r.category, debt: 'Дал в долг: ' + r.person, repay: 'Вернули долг: ' + r.person, owe: 'Взял в долг: ' + r.person, payback: 'Отдал долг: ' + r.person, check: 'Сверка остатка' }[r.type];
+    if (/^offset/.test(r.source)) title = 'Зачёт: ' + r.person;
+    var sign = /^offset/.test(r.source) ? '' : { expense: '−', debt: '−', payback: '−', income: '+', repay: '+', refund: '+' }[r.type] || '';
     $('history').appendChild(rowButton(title, stamp(r.date) + (r.note ? ' · ' + r.note : '') + remark(r), sign + money(r.amount), sign === '+' ? 'plus' : '', function () { openRecord(r); }));
   });
   if (list.length > historyShown) {
@@ -1211,6 +1539,8 @@ function show(all) {
   $('next').disabled = viewMonth >= month;
   renderCompare();
   renderDaily();
+  renderRecent();
+  $('month-open').hidden = !spent.length;
 
   $('cats').textContent = '';
   $('legend').textContent = '';
@@ -1270,6 +1600,7 @@ function go(tab) {
     if (b.dataset.tab === (tab === 'cat' || tab === 'debts' ? 'home' : tab)) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  if (tab !== 'history' && historyFrom) { historyFrom = ''; renderHistory(); }
   window.scrollTo(0, 0);
 }
 
@@ -1320,7 +1651,7 @@ function lastCheck() {
 function expected() {
   var last = lastCheck();
   if (last < 0) return null;
-  var sign = { income: 1, repay: 1, refund: 1, expense: -1, debt: -1 };
+  var sign = { income: 1, repay: 1, refund: 1, owe: 1, expense: -1, debt: -1, payback: -1 };
   var checked = rows[last].date.slice(0, 10);
   var old = {};
   rows.slice(0, last).forEach(function (r) { old['split:' + r.id] = true; if (fullOf(r)) old['split:' + groupOf(r)] = true; });
@@ -1468,6 +1799,7 @@ function addSheet() {
   tile(other, '💝', 'От родных', '', function () { income(); });
   tile(other, '↩️', 'Возврат покупки', '', function () { refund(); });
   tile(other, '🤝', 'Дать в долг', '', function () { lendDialog(); });
+  tile(other, '🫴', 'Взять в долг', '', function () { oweDialog(); });
   var t1 = el('div', 'muted', 'Трата'), t2 = el('div', 'muted', 'Доход и долг');
   t1.style.marginBottom = t2.style.marginBottom = '8px';
   var tail = el('div'); tail.style.paddingBottom = 'calc(12px + env(safe-area-inset-bottom))';
@@ -1798,9 +2130,10 @@ function recordedOps() {
   var list = [], groups = {};
   rows.forEach(function (r) {
     var source = String(r.source), mark = source.match(/^[a-z]+:([\d.]+):/);
-    if (source === 'check' || String(r.ref).indexOf('split') === 0) return;
+    // Зачёт и покупка, оплаченная другом, денег со счёта не двигали.
+    if (source === 'check' || /^offset/.test(source) || String(r.ref).indexOf('split') === 0 || String(r.ref).indexOf('for:') === 0 || (r.type === 'expense' && owesFor(r.id).length)) return;
     if (mark) {
-      if (!groups[source]) list.push(groups[source] = { row: r, paid: Number(mark[1]), types: ['income', 'repay'] });
+      if (!groups[source]) list.push(groups[source] = { row: r, paid: Number(mark[1]), types: r.type === 'payback' ? ['payback'] : ['income', 'repay'] });
       return;
     }
     list.push({ row: r, paid: fullOf(r) || Number(r.amount), types: [r.type] });
@@ -1817,7 +2150,7 @@ function newOps(ops) {
   [Math.min(0.99, S.dup), S.dup].forEach(function (slack) {
     ops.forEach(function (o, n) {
       if (found[n]) return;
-      var types = o.out ? ['expense', 'debt'] : ['income', 'repay', 'refund'];
+      var types = o.out ? ['expense', 'debt', 'payback'] : ['income', 'repay', 'refund', 'owe'];
       for (var i = 0; i < have.length; i++) {
         var h = have[i], gap = Math.abs(h.paid - o.amount);
         if (used[i] || gap > slack || Math.abs(time(h.row.date) - time(o.date)) > 864e5) continue;
@@ -1839,7 +2172,7 @@ function recorded(r) {
   var mark = String(r.source).match(/^[a-z]+:([\d.]+):/);
   if (mark) return stamp(r.date) + ' · ' + money(Number(mark[1])) + ' · перевод, разнесённый по долгам и поступлениям (' + r.person + r.note + ')';
   var split = fullOf(r) > 0;
-  var name = r.type === 'debt' ? 'Долг: ' + r.person : r.type === 'repay' ? 'Вернули долг: ' + r.person : r.type === 'refund' ? 'Возврат покупки' : r.sub || r.category;
+  var name = r.type === 'debt' ? 'Долг: ' + r.person : r.type === 'repay' ? 'Вернули долг: ' + r.person : r.type === 'refund' ? 'Возврат покупки' : r.type === 'owe' ? 'Взял в долг: ' + r.person : r.type === 'payback' ? 'Отдал долг: ' + r.person : r.sub || r.category;
   return stamp(r.date) + ' · ' + money(split ? fullOf(r) : r.amount) + ' · ' + name +
     (r.note ? ' · ' + r.note : '') + (split ? ' (моя часть ' + money(r.amount) + ')' : '');
 }
@@ -1850,9 +2183,15 @@ function openDebts() {
   }).filter(function (d) { return d.left > 0; });
 }
 
-function choices(o, debts) {
-  if (o.out) return CATS.map(function (c) { return ['expense:' + c.name, c.name]; }).concat([['debt', 'Дал в долг (вернут)'], ['skip', 'Пропустить']]);
+function choices(o, debts, owes) {
+  // Общий расчёт предлагается, когда долги встречные и деньги идут в нужную сторону.
+  var both = accounts(debts, owes).filter(function (p) { return p.give && p.get && (o.out ? p.net > 0 : p.net < 0); })
+    .map(function (p) { return ['settle:' + p.key, 'Расчёт с зачётом: ' + p.name + ' (' + money(Math.abs(p.net)) + ')']; });
+  if (o.out) return CATS.map(function (c) { return ['expense:' + c.name, c.name]; })
+    .concat(both, owes.map(function (d) { return ['payback:' + d.id, 'Отдал долг: ' + d.person + ' (' + money(d.left) + ')']; }))
+    .concat([['debt', 'Дал в долг (вернут)'], ['skip', 'Пропустить']]);
   return [['income:От друзей', 'От друзей'], ['income:От родных', 'От родных'], ['income:Стипендия', 'Стипендия']]
+    .concat(both)
     .concat(debts.map(function (d) { return ['repay:' + d.id, 'Вернули долг: ' + d.person + ' (' + money(d.left) + ')']; }))
     .concat(CATS.map(function (c) { return ['refund:' + c.name, 'Возврат покупки: ' + c.name]; }))
     .concat([['skip', 'Пропустить']]);
@@ -1887,7 +2226,11 @@ function byName(details) {
   return '';
 }
 
-function guess(o, debts) {
+function guess(o, debts, owes) {
+  var settled = accounts(debts, owes).filter(function (p) { return p.give && p.get && (o.out ? p.net > 0 : p.net < 0) && Math.abs(p.net) === o.amount; })[0];
+  if (settled) return 'settle:' + settled.key;
+  var back = o.out && owes.filter(function (d) { return d.left === o.amount && related(o.details, d.person); })[0];
+  if (back) return 'payback:' + back.id;
   var rule = o.out && ruleFor(o.details.slice(0, 80));
   if (rule) return 'expense:' + rule.category;
   // Пополнение с типом «Покупка» это возврат из магазина.
@@ -1909,7 +2252,7 @@ function guess(o, debts) {
 function preview(result) {
   if (!result.ops.length) return open('Выписка', [el('div', 'muted', 'Не нашлось ни одной операции. Нужна выписка Kaspi Gold или Halyk в PDF на русском.')], 'Понятно', function () { $('dlg').close(); });
   rememberPayees(result.ops);
-  var split = newOps(result.ops), fresh = split.fresh, debts = openDebts();
+  var split = newOps(result.ops), fresh = split.fresh, debts = openDebts(), owes = openOwes();
   // Операции, которые попадут в запись: новые и те пропущенные, что решили записать.
   var chosen = [];
   var note = 'Найдено операций: ' + result.ops.length + ', новых: ' + fresh.length + '.';
@@ -1923,8 +2266,8 @@ function preview(result) {
   // Выбор «куда записать», деление на общак и «до или после сверки» для одной операции.
   function editor(o, into) {
     var s = el('select'); s.setAttribute('aria-label', 'Куда записать: ' + o.details);
-    choices(o, debts).forEach(function (c) { var x = el('option', '', c[1]); x.value = c[0]; s.appendChild(x); });
-    s.value = guess(o, debts);
+    choices(o, debts, owes).forEach(function (c) { var x = el('option', '', c[1]); x.value = c[0]; s.appendChild(x); });
+    s.value = guess(o, debts, owes);
     if (!s.value) s.selectedIndex = 0;
     into(s);
     var item = { o: o, s: s };
@@ -2007,10 +2350,24 @@ function preview(result) {
   open('Выписка банка', fields, fresh.length ? 'Записать' : 'Понятно', function () {
     var list = [], spread = [];
     var left = debts.map(function (d) { return Object.assign({}, d); });
+    var owed = owes.map(function (d) { return Object.assign({}, d); });
     for (var i = 0; i < chosen.length; i++) {
       var o = chosen[i].o, parts = chosen[i].s.value.split(':'), type = parts[0];
       if (type === 'skip') continue;
       var source = chosen[i].when && chosen[i].when.value ? 'bankafter' : 'bank';
+      if (type === 'settle') {
+        var p = accountOf(chosen[i].s.value.slice(7), left, owed);
+        if (!p || (o.out && (p.net <= 0 || o.amount > p.net))) return o.details + ': расчёт уже закрыт или сумма больше долга, выбери другое';
+        list = list.concat(settle(p, o.amount, source, formId + '.' + i, { date: o.date }));
+        continue;
+      }
+      if (type === 'payback') {
+        var debt = owed.filter(function (d) { return d.id === parts[1]; })[0];
+        if (!debt || o.amount > debt.left) return o.details + ': перевод больше долга, выбери другое';
+        debt.left = round(debt.left - o.amount);
+        list.push({ type: 'payback', amount: o.amount, ref: debt.id, person: debt.person, date: o.date, source: source });
+        continue;
+      }
       if (type === 'repay') {
         var a = allocate(left, parts[1], o.amount);
         if (a.parts.length > 1 || a.rest) spread.push(money(o.amount) + ' от ' + a.person + ': ' + allocationText(a));

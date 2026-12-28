@@ -1,6 +1,6 @@
 // Приложение открывается из памяти телефона сразу, а новая версия подгружается в фоне
 // и появляется при следующем запуске. Запросы к таблице здесь не кешируются.
-var CACHE = 'money-08eb9237163d';
+var CACHE = 'money-1df680f2fed3';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
