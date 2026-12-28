@@ -9,7 +9,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.WEB = true; window.VERSION = '29.12 02:35';</script>
+<script>window.WEB = true; window.VERSION = '29.12 03:23';</script>
 <title>Мои деньги</title>
 <style>
   :root { color-scheme: light; --bg: #F7F4F9; --card: #FFFFFF; --text: #2C2733; --muted: #665F6E; --line: #EAE4EF; --fill: #EEE9F4; --accent: #6E54B5; --on-accent: #FFFFFF; --picked: #D5C7F0; --good: #1F7A4D; --bad: #A8322D; --bad-bg: #FFE6E3; --toast: #2C2733; --toast-text: #FFFFFF; }
@@ -788,6 +788,22 @@ function resplit(row) {
   }
   var now = el('div', 'muted', 'На кого разделить теперь (исключения, если были, добавь заново):'); now.style.marginBottom = '8px';
   fields.push(now, box);
+
+  // Никто не скидывается: общак убирается целиком, вся покупка становится моей.
+  var alone = el('button', '', 'Никто не скидывается: всё на меня'); alone.type = 'button';
+  alone.style.cssText = 'display: block; width: 100%; margin: 12px 0';
+  alone.onclick = function () {
+    if (busy) return;
+    var total = num(totalInput.value), list = chosen();
+    var say = function (text) { $('msg').textContent = text; };
+    if (!(total > 0)) return say('Введи сумму покупки');
+    var paid = list.filter(function (d) { return paidOn(d) > 0; });
+    if (paid.length) return say(paid.map(function (d) { return d.person + ' уже вернул ' + money(paidOn(d)); }).join(', ') + '. Сначала удали возврат в истории операций.');
+    var summary = (list.length ? 'Долги уберутся: ' + list.map(function (d) { return d.person + ' ' + money(d.amount); }).join(', ') + '. ' : '') + 'Твоя трата: ' + money(total);
+    if (seen !== summary) { seen = summary; return say(summary + '. Нажми ещё раз.'); }
+    save([updateOp({ id: row.id, amount: total, ref: '' })].concat(list.map(removeOp)));
+  };
+  fields.push(alone);
 
   open('Пересчитать общак', fields, 'Пересчитать', function () {
     var total = num(totalInput.value);
