@@ -9,7 +9,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.WEB = true; window.VERSION = '29.12 02:29';</script>
+<script>window.WEB = true; window.VERSION = '29.12 02:35';</script>
 <title>Мои деньги</title>
 <style>
   :root { color-scheme: light; --bg: #F7F4F9; --card: #FFFFFF; --text: #2C2733; --muted: #665F6E; --line: #EAE4EF; --fill: #EEE9F4; --accent: #6E54B5; --on-accent: #FFFFFF; --picked: #D5C7F0; --good: #1F7A4D; --bad: #A8322D; --bad-bg: #FFE6E3; --toast: #2C2733; --toast-text: #FFFFFF; }
@@ -39,6 +39,8 @@
   #month-open { display: block; min-height: 44px; margin: 8px auto 0; }
   #period:empty { display: none; }
   #owe-card[hidden] { display: none; }
+  #update { display: block; width: 100%; margin-bottom: 10px; background: var(--picked); font-weight: 700; }
+  #update[hidden] { display: none; }
   .chart { display: flex; align-items: center; gap: 16px; }
   #donut { flex: none; width: 92px; height: 92px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 57%, #000 58%); mask: radial-gradient(circle, transparent 57%, #000 58%); }
   #legend { flex: 1; list-style: none; font-size: 14px; }
@@ -110,6 +112,7 @@
 <body>
 <main>
 <button id="island" role="status" hidden></button>
+<button id="update" hidden>Вышло обновление · Обновить</button>
 <div id="pending" class="banner" role="status" hidden></div>
 <div id="tab-home">
   <section class="card">
@@ -2409,7 +2412,21 @@ $('pdf').onchange = function () {
   });
 };
 
-if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// Обновление сайта: iPhone сам проверяет редко, поэтому приложение спрашивает при каждом открытии.
+if (web && 'serviceWorker' in navigator) {
+  var installed = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    // Самая первая установка обновлением не считается.
+    if (installed) $('update').hidden = false;
+    installed = true;
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+    var check = function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); };
+    document.addEventListener('visibilitychange', check);
+    check();
+  }, function () {});
+}
+$('update').onclick = function () { location.reload(); };
 applySettings();
 load();
 </script>
