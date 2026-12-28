@@ -9,7 +9,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.WEB = true;</script>
+<script>window.WEB = true; window.VERSION = '29.12 02:29';</script>
 <title>Мои деньги</title>
 <style>
   :root { color-scheme: light; --bg: #F7F4F9; --card: #FFFFFF; --text: #2C2733; --muted: #665F6E; --line: #EAE4EF; --fill: #EEE9F4; --accent: #6E54B5; --on-accent: #FFFFFF; --picked: #D5C7F0; --good: #1F7A4D; --bad: #A8322D; --bad-bg: #FFE6E3; --toast: #2C2733; --toast-text: #FFFFFF; }
@@ -181,6 +181,7 @@
   <div id="set-other"></div>
   <h2>Безопасность</h2>
   <div id="set-safety"></div>
+  <div class="muted" id="version" style="text-align: center; margin-top: 16px"></div>
 </div>
 </main>
 <nav>
@@ -1967,6 +1968,8 @@ function renderSettings() {
     saveSettings(function (n) { n.theme = next; delete n.dark; });
   }));
   other.appendChild(rowButton('Память телефона', remembered ? 'Работает: данные прошлого запуска найдены' : 'При этом запуске сохранённых данных не нашлось', remembered ? '✓' : '—', '', function () {}));
+  // Номер ставит сборка сайта; по нему видно, дошло ли обновление до телефона.
+  $('version').textContent = 'Версия: ' + (window.VERSION || 'из Apps Script') + (S.server ? ' · сервер ' + S.server : '');
   var safety = $('set-safety');
   safety.textContent = '';
   safety.appendChild(rowButton('Код для «Команд»', 'Только добавляет траты, прочитать по нему ничего нельзя', '›', '', function () { secretDialog('addkey'); }));
